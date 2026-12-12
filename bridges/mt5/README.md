@@ -17,3 +17,6 @@ Download the development branch ZIP from GitHub, extract to a permanent local fo
 
 ## Limits
 Incremental updates with hourly full reconciliation; 20,000-deal full-history limit; ambiguous DST times rejected; observed SL/TP history can miss changes between snapshots; no separate balance-only adjustments in trade P&L; broker-truncated or corrected history requires manual reconciliation. Reversal fees are allocated pro rata. No compiled EA or verified Windows installation is included. Never commit tokens or personal trading data.
+
+## Local backups and updates
+The launcher enables a SQLite online backup at startup and checks hourly for a new UTC day. Backups are stored in apps/web/data/backups and retained indefinitely; keep them private and periodically copy them to another disk. Close the server before double-clicking Update-Journal.cmd. The updater selects the latest successful branch CI revision, copies the stopped database directory into a separate installation and validates the new build. The old installation remains intact. Use only one installation at a time; later trades in the new copy will not appear in the old copy. Custom data directories require manual migration. EA updates still require manual copy and compilation.
