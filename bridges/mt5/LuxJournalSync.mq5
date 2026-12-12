@@ -28,11 +28,13 @@ void OnTimer()
  static datetime last=0;
 
  if(!TerminalInfoInteger(TERMINAL_CONNECTED))return;
- if(!HistorySelect(0,TimeCurrent()+86400)){Print("HistorySelect failed");return;}
+ bool full=dirty || TimeLocal()-last>=60;
+ if(full && !HistorySelect(0,TimeCurrent()+86400)){Print("HistorySelect failed");return;}
  string login=IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN));
  string body="{\"login\":"+Q(login)+",\"server\":"+Q(AccountInfoString(ACCOUNT_SERVER))+",\"currency\":"+Q(AccountInfoString(ACCOUNT_CURRENCY))+",\"deals\":[";
+ if(!full) StringReplace(body,"\"deals\":[","\"mode\":\"snapshot\",\"deals\":[");
  int count=0;
- for(int i=0;i<HistoryDealsTotal();i++)
+ for(int i=0;full && i<HistoryDealsTotal();i++)
  {
   ulong t=HistoryDealGetTicket(i);
   if(t==0){Print("Cannot read deal");return;}
@@ -83,6 +85,6 @@ void OnTimer()
  ArrayResize(data,n-1);
  ResetLastError();
  int status=WebRequest("POST",JournalUrl,"Content-Type: application/json\r\nAuthorization: Bearer "+SyncToken+"\r\n",5000,data,response,headers);
- if(status==200){dirty=false;last=TimeLocal();Print("Journal sync OK: ",count," deals");}
+ if(status==200){if(full){dirty=false;last=TimeLocal();}Print("Journal sync OK: ",count," deals");}
  else {dirty=true;Print("Journal sync failed: HTTP ",status," MT5 error ",GetLastError()," ",CharArrayToString(response,0,WHOLE_ARRAY,CP_UTF8));}
 }
