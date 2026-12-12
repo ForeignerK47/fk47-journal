@@ -3,7 +3,7 @@ import { useState } from "react";
 import { postJson, useApi } from "@/lib/use-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-type Connection = {accountId:string; name:string; login:string; server:string; lastSyncAt:string|null; archivedAt:string|null};
+type Connection = {accountId:string; name:string; login:string; server:string; lastSyncAt:string|null; archivedAt:string|null; levels?:{id:string;symbol:string;sl:number;tp:number;observedAt:string}[]};
 export function Mt5Connections({onChange}:{onChange:()=>void}) {
  const {data,refresh}=useApi<{connections:Connection[]}>("/api/mt5-connections");
  const [token,setToken]=useState("");
@@ -31,6 +31,7 @@ export function Mt5Connections({onChange}:{onChange:()=>void}) {
   {token&&<div className="space-y-2"><p>Copy this token now. It cannot be retrieved later.</p><Input readOnly value={token}/><Button onClick={()=>void navigator.clipboard.writeText(token)}>Copy token</Button><Button variant="outline" onClick={()=>setToken("")}>Hide token</Button></div>}
   {data?.connections.map(c=><div key={c.accountId} className="flex flex-wrap items-center gap-2 border-t pt-2">
    <div className="flex-1"><p>{c.name} · {c.login} · {c.server}</p><p className="text-xs">{c.archivedAt?"Archived":c.lastSyncAt?"Last sync: "+c.lastSyncAt:"Waiting for first sync"}</p></div>
+   <details className="w-full"><summary>Observed SL/TP history (latest 100)</summary>{c.levels?.map((p,i)=><p key={i} className="text-xs">{p.observedAt} · {p.symbol} · #{p.id} · SL {p.sl || "unset"} · TP {p.tp || "unset"}</p>)}</details>
    <Button variant="outline" disabled={busy} onClick={()=>{if(confirm("Replace the EA token?"))void act({action:"rotate",accountId:c.accountId});}}>Rotate token</Button>
    <Button variant="outline" disabled={busy} onClick={()=>{if(confirm("Disconnect MT5? Saved trades remain."))void act({action:"revoke",accountId:c.accountId});}}>Disconnect</Button>
   </div>)}
