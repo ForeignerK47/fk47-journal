@@ -1,10 +1,27 @@
+process.on("uncaughtException", error => { console.error(error.stack || error); process.exitCode = 1; });
 const fs = require("node:fs");
 const path = require("node:path");
 const root = path.resolve(__dirname, "../..");
 const source = path.join(root, "apps/web/.next/standalone");
 const target = path.join(__dirname, "payload");
 if (fs.existsSync(target)) throw new Error("Payload already exists");
-fs.cpSync(source, target, { recursive: true, dereference: true });
+// Copy only ordinary files, resolving junctions explicitly rather than preserving them.
+function copyTree(src, dst, ancestors = new Set()) {
+  const real = fs.realpathSync(src);
+  const stat = fs.statSync(real);
+  if (!stat.isDirectory()) {
+    if (!stat.isFile()) throw new Error("Unsupported runtime entry: " + src);
+    fs.copyFileSync(real, dst);
+    return;
+  }
+  if (ancestors.has(real)) throw new Error("Runtime directory cycle: " + src);
+  const next = new Set(ancestors).add(real);
+  fs.mkdirSync(dst, { recursive: true });
+  for (const name of fs.readdirSync(real)) copyTree(path.join(real, name), path.join(dst, name), next);
+}
+console.log("Copying standalone runtime:", source);
+copyTree(source, target);
+console.log("Standalone runtime copied");
 const app = path.join(target, "apps/web");
 if (!fs.existsSync(path.join(app, "server.js"))) throw new Error("Missing standalone server");
 fs.cpSync(path.join(root, "apps/web/.next/static"), path.join(app, ".next/static"), { recursive: true });
