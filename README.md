@@ -7,7 +7,7 @@ Independent, local-first trading journal with read-only MetaTrader 5 synchroniza
 ## Windows quick start
 
 1. Install Node.js LTS (22 or newer) from https://nodejs.org/ and reopen your terminal.
-2. Download the CMD ZIP and matching SHA-256 file from [Releases](https://github.com/ForeignerK47/trade-journal/releases). If no stable release exists, wait for publication.
+2. Download the CMD ZIP and matching SHA-256 file from [Releases](https://github.com/ForeignerK47/fk47-journal/releases). If no stable release exists, wait for publication.
 3. Verify the ZIP with `Get-FileHash -Algorithm SHA256 .\TradeJournal-CMD.zip` and compare with the checksum file.
 4. Extract the ZIP into a new folder. Never extract over an existing installation.
 5. Double-click Install-Journal.cmd. It installs pinned dependencies, tests and builds the application.
