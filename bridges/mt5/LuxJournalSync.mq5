@@ -16,9 +16,9 @@ string Q(string s)
 string Num(double n){return DoubleToString(n,12);}
 int OnInit()
 {
- if(StringLen(SyncToken)<32 || SyncSeconds<1 || StringFind(JournalUrl,"http://127.0.0.1:")!=0)
+ if(StringLen(SyncToken)<32 || SyncSeconds<1 || JournalUrl!="http://127.0.0.1:3000/api/mt5-sync")
  {Print("Configure local journal URL and token.");return INIT_PARAMETERS_INCORRECT;}
- EventSetTimer(SyncSeconds);
+ if(!EventSetTimer(SyncSeconds))return INIT_FAILED;
  return INIT_SUCCEEDED;
 }
 void OnDeinit(const int reason){EventKillTimer();}
@@ -33,7 +33,7 @@ void OnTimer()
  bool full=forceFull || TimeLocal()-last>=3600;
  bool delta=!full && dirty;
  long nextWatermark=watermark;
- if((full || delta) && !HistorySelect(full ? 0 : (datetime)(watermark/1000),TimeCurrent()+86400)){Print("HistorySelect failed");return;}
+ if((full || delta) && !HistorySelect(full ? 0 : (datetime)(watermark/1000),TimeTradeServer()+86400)){Print("HistorySelect failed");return;}
  string login=IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN));
  string body="{\"login\":"+Q(login)+",\"server\":"+Q(AccountInfoString(ACCOUNT_SERVER))+",\"currency\":"+Q(AccountInfoString(ACCOUNT_CURRENCY))+",\"deals\":[";
  if(delta) StringReplace(body,"\"deals\":[","\"mode\":\"incremental\",\"deals\":[");
@@ -93,6 +93,6 @@ void OnTimer()
  ArrayResize(data,n-1);
  ResetLastError();
  int status=WebRequest("POST",JournalUrl,"Content-Type: application/json\r\nAuthorization: Bearer "+SyncToken+"\r\n",5000,data,response,headers);
- if(status==200){if(full || delta){dirty=false;watermark=nextWatermark;}if(full){forceFull=false;last=TimeLocal();}Print("Journal sync OK: ",count," deals");}
+ if(status==200){if(full || delta){dirty=false;watermark=nextWatermark;}if(full){forceFull=false;last=TimeLocal();}if(full || delta)Print("Journal sync OK: ",count," deals");}
  else {dirty=true;forceFull=true;Print("Journal sync failed: HTTP ",status," MT5 error ",GetLastError()," ",CharArrayToString(response,0,WHOLE_ARRAY,CP_UTF8));}
 }
