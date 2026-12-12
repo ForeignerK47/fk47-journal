@@ -37,6 +37,13 @@ export const POST = handler(async (request: Request) => {
   const existing = listExecutions(accountId);
   requireValue(existing.every(r => r.source === "sync" && r.importMetadataJson &&
     JSON.parse(r.importMetadataJson).group?.startsWith("mt5-ea:")), "Use a new account; do not mix imports.");
+  // Snapshot-only heartbeat does not modify execution history.
+  if (body.mode === "snapshot") {
+    requireValue(body.deals.length === 0 && body.snapshot !== undefined, "Invalid heartbeat.");
+    const snapshot = validateMt5Snapshot(body.snapshot);
+    db.update(accounts).set({snapshotJson:JSON.stringify(snapshot)}).where(eq(accounts.id,accountId)).run();
+    return ok({heartbeat:true});
+  }
   const rows = mapMt5Deals(body.deals, offset);
   for (const row of rows) requireValue(!executionProblem(row, "sync"), "Invalid execution.");
   const snapshot = body.snapshot === undefined ? undefined : validateMt5Snapshot(body.snapshot);
