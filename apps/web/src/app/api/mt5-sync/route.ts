@@ -32,7 +32,7 @@ export const POST = handler(async (request: Request) => {
   requireValue(raw.length <= 8_000_000, "History exceeds size limit.");
   let body;
   try { body = JSON.parse(raw); } catch { return bad("Invalid JSON"); }
-  if (!authenticateMt5(request.headers.get("authorization"))) return bad("Unauthorized", 401);
+  if (authenticateMt5(request.headers.get("authorization"))?.accountId !== accountId) return bad("Unauthorized", 401);
   requireValue(body && body.login === login && body.server === server && body.currency === account.currency,
     "MT5 account identity or currency mismatch.");
   requireValue(Array.isArray(body.deals) && body.deals.length <= 20000, "Invalid or oversized deal history.");
@@ -46,7 +46,7 @@ export const POST = handler(async (request: Request) => {
   if (body.mode === "snapshot") {
     requireValue(body.deals.length === 0 && body.snapshot !== undefined, "Invalid heartbeat.");
     const snapshot = validateMt5Snapshot(body.snapshot);
-    db.transaction(()=>{recordMt5Levels(accountId,snapshot,new Date().toISOString()); db.update(accounts).set({snapshotJson:JSON.stringify(snapshot)}).where(eq(accounts.id,accountId)).run();});
+    db.transaction(()=>{recordMt5Levels(accountId,snapshot,new Date().toISOString()); db.update(accounts).set({snapshotJson:JSON.stringify(snapshot),lastSyncAt:new Date().toISOString()}).where(eq(accounts.id,accountId)).run();});
     return ok({heartbeat:true});
   }
   const incremental = body.mode === "incremental";
