@@ -24,14 +24,20 @@ try {
  if (!(Test-Path (Join-Path $data 'journal.db'))) { throw 'Existing database not found; original installation unchanged.' }
  if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw 'Journal restarted during update; stop it and retry.' }
  if (Test-Path (Join-Path $dest 'apps\web\data')) { throw 'Unexpected data directory in downloaded source.' }
- $lock = [IO.File]::Open((Join-Path $data 'journal.db'), 'Open', 'Read', 'Read')
+ $newData = Join-Path $dest 'apps\web\data'
+ New-Item -ItemType Directory -Path $newData | Out-Null
+ # Run the new helper with the old installation's already installed SQLite module.
+ $helper = Join-Path $dest 'apps\web\upgrade-snapshot.cjs'
+ $oldNodePath = $env:NODE_PATH
  try {
-   if (Test-Path (Join-Path $data 'journal.db-wal')) { throw 'SQLite WAL remains; close all journal processes before updating.' }
-   Copy-Item -LiteralPath $data -Destination (Join-Path $dest 'apps\web\data') -Recurse
-   $originalHash = (Get-FileHash -LiteralPath (Join-Path $data 'journal.db')).Hash
-   $copyHash = (Get-FileHash -LiteralPath (Join-Path $dest 'apps\web\data\journal.db')).Hash
-   if ($originalHash -ne $copyHash) { throw 'Database copy verification failed.' }
- } finally { $lock.Dispose() }
+   $env:NODE_PATH = Join-Path $root 'apps\web\node_modules'
+   & node $helper (Join-Path $data 'journal.db') (Join-Path $newData 'journal.db')
+   if ($LASTEXITCODE -ne 0) { throw 'Database snapshot failed; original installation retained.' }
+ } finally { $env:NODE_PATH = $oldNodePath }
+ Get-ChildItem -LiteralPath $data -Force | Where-Object { $_.Name -notin @('journal.db','journal.db-wal','journal.db-shm','journal.db-journal') } | ForEach-Object {
+   Copy-Item -LiteralPath $_.FullName -Destination $newData -Recurse
+ }
+ if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw 'Journal restarted during update; original retained.' }
  Write-Host "Original installation retained at $root. New installation: $dest"
  & (Join-Path $dest 'Install-Journal.cmd')
  if ($LASTEXITCODE -ne 0) { throw 'Update installation failed; original folder retained.' }
