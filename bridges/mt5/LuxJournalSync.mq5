@@ -1,5 +1,5 @@
 #property strict
-#property version "0.10"
+#property version "1.000"
 input string JournalUrl="http://127.0.0.1:3000/api/mt5-sync";
 input string SyncToken="";
 input int SyncSeconds=5;
@@ -28,6 +28,8 @@ void OnTimer()
  static datetime last=0;
  static long watermark=0;
  static bool forceFull=true;
+ static bool failed=false;
+ static datetime lastError=0;
 
  if(!TerminalInfoInteger(TERMINAL_CONNECTED))return;
  bool full=forceFull || TimeLocal()-last>=3600;
@@ -93,6 +95,6 @@ void OnTimer()
  ArrayResize(data,n-1);
  ResetLastError();
  int status=WebRequest("POST",JournalUrl,"Content-Type: application/json\r\nAuthorization: Bearer "+SyncToken+"\r\n",5000,data,response,headers);
- if(status==200){if(full || delta){dirty=false;watermark=nextWatermark;}if(full){forceFull=false;last=TimeLocal();}if(full || delta)Print("Journal sync OK: ",count," deals");}
- else {dirty=true;forceFull=true;Print("Journal sync failed: HTTP ",status," MT5 error ",GetLastError()," ",CharArrayToString(response,0,WHOLE_ARRAY,CP_UTF8));}
+ if(status==200){if(full || delta){dirty=false;watermark=nextWatermark;}if(full){forceFull=false;last=TimeLocal();}if(failed || full || count>0)Print("Journal sync OK: ",count," deals");failed=false;}
+ else {dirty=true;forceFull=true;if(!failed || TimeLocal()-lastError>=60){Print("Journal sync failed: HTTP ",status," MT5 error ",GetLastError());lastError=TimeLocal();}failed=true;}
 }
