@@ -15,7 +15,7 @@ export function stableVersion(release: { draft?: boolean; prerelease?: boolean; 
   return release.tag_name;
 }
 export async function latestRevision() {
-  const response = await fetch("https://api.github.com/repos/ForeignerK47/trade-journal/releases/latest", { cache: "no-store", signal: AbortSignal.timeout(10000), headers: { Accept: "application/vnd.github+json" } });
+  const response = await fetch("https://api.github.com/repos/ForeignerK47/fk47-journal/releases/latest", { cache: "no-store", signal: AbortSignal.timeout(10000), headers: { Accept: "application/vnd.github+json" } });
   if (!response.ok) throw new Error("No stable release available or GitHub unavailable (" + response.status + ")");
   return stableVersion(await response.json());
 }
