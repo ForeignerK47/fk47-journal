@@ -409,8 +409,11 @@ body.dashboard-is-dragging .journal-hover-card {
     background-color 160ms ease;
 }
 .journal-sidebar-footer {
-  max-height: 5rem;
-  overflow: hidden;
+  flex-shrink: 0;
+  max-height: 45dvh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
   opacity: 1;
   transition:
     max-height 220ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -449,6 +452,7 @@ body.dashboard-is-dragging .journal-hover-card {
 .journal-desktop-sidebar[data-collapsed="true"] .journal-sidebar-footer {
   max-height: 0;
   padding-block: 0;
+  overflow: hidden;
   opacity: 0;
   visibility: hidden;
 }
