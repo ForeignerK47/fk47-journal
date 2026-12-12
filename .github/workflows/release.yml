@@ -1,41 +1,35 @@
-name: Release packages
-
-# Publishes @luxalgo/journal-core and @luxalgo/journal-importers to npm via
-# trusted publishing (OIDC), no NPM_TOKEN secret. Run it manually from the
-# Actions tab after bumping the package versions; tags never publish, so
-# cutting a GitHub Release is always safe.
-#
-# One-time setup per package on npmjs.com (Package Settings -> Trusted
-# Publisher -> GitHub Actions): org "LuxAlgo", repo "trade-journal",
-# workflow filename "release.yml", and check "Allow npm publish".
-# Note: OIDC cannot create a brand-new package (npm/cli#8544), so the first
-# version of each package must be published once with credentials before
-# the trusted publisher can be attached.
+name: FK47 draft release
 on:
   workflow_dispatch:
-
+    inputs:
+      version:
+        description: Stable version (v1.0.0)
+        required: true
+        type: string
 permissions:
-  contents: read
-  id-token: write # npm provenance (OIDC)
-
+  contents: write
+  actions: read
 jobs:
-  publish:
+  package:
+    if: github.ref == 'refs/heads/feature/mt5-auto-sync' && github.repository == 'ForeignerK47/trade-journal'
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
     steps:
-      - uses: actions/checkout@v6
-      # pnpm version comes from the packageManager field in package.json
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-          registry-url: https://registry.npmjs.org
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm -r --filter "./packages/*" build
-      # pnpm rewrites workspace:* to the real version in the published tarball
-      # and applies each package's publishConfig (dist entry points). Auth and
-      # provenance come from the OIDC exchange (id-token: write above); no
-      # static token must be present or npm may fall back to token auth.
-      - run: pnpm -r --filter "./packages/*" publish --access public --no-git-checks
+      - uses: actions/checkout@v4
+      - name: Require successful validation of exact revision
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^v(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/mt5-validation.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq '.workflow_runs | length' | grep -E '^[1-9][0-9]*$'
+      - name: Package versioned source
+        run: |
+          git archive --format=zip --prefix=TradingJournal/ --output=TradeJournal-CMD.zip HEAD
+          mkdir -p TradingJournal
+          printf '%s\n' "$VERSION" > TradingJournal/JOURNAL_VERSION
+          printf '%s\n' "$GITHUB_SHA" > TradingJournal/JOURNAL_REVISION
+          zip -q TradeJournal-CMD.zip TradingJournal/JOURNAL_VERSION TradingJournal/JOURNAL_REVISION
+          sha256sum TradeJournal-CMD.zip > TradeJournal-CMD.zip.sha256
+      - name: Create draft only
+        run: gh release create "$VERSION" TradeJournal-CMD.zip TradeJournal-CMD.zip.sha256 --draft --target "$GITHUB_SHA" --title "FK47 Journal $VERSION" --notes "Windows CMD distribution. Verify SHA-256 before installation. See README and Windows installation guide."
