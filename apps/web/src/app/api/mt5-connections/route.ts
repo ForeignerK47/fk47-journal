@@ -1,3 +1,4 @@
+import { mt5Levels } from "@/server/mt5-levels";
 import { eq } from "drizzle-orm";
 import { accounts, db } from "@/db";
 import { handler, ok, requireValue } from "@/server/api";
@@ -5,7 +6,7 @@ import { newId, nowIso } from "@/server/ids";
 import { mt5Bindings, saveMt5Binding, revokeMt5Binding } from "@/server/mt5-connections";
 export const GET = handler(() => ok({ connections: mt5Bindings().flatMap(({hash, ...b}) => {
   const a = db.select().from(accounts).where(eq(accounts.id,b.accountId)).get();
-  return a ? [{...b, name:a.name, lastSyncAt:a.lastSyncAt, archivedAt:a.archivedAt}] : [];
+  return a ? [{...b, name:a.name, lastSyncAt:a.lastSyncAt, archivedAt:a.archivedAt, levels:mt5Levels(a.id).history.slice(-100).reverse()}] : [];
 }) }));
 export const POST = handler(async (request: Request) => {
   // Browser-only management: prevent cross-origin form submissions.
