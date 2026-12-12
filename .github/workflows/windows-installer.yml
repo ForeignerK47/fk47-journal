@@ -1,0 +1,52 @@
+name: Windows installer
+on:
+  push:
+    branches: [feature/mt5-auto-sync]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage tracked source only
+        shell: pwsh
+        run: |
+          git archive --format=zip --output="$env:RUNNER_TEMP/source.zip" HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'git archive failed' }
+          Expand-Archive "$env:RUNNER_TEMP/source.zip" packaging/windows/payload
+          Remove-Item packaging/windows/payload/packaging -Recurse -Force
+          if (Test-Path packaging/windows/payload/apps/web/data) { throw 'Unexpected database directory' }
+      - name: Compile installer
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $iscc)) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+          }
+          & $iscc packaging/windows/TradeJournal.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
+      - name: Smoke test install and uninstall
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'JournalInstallerTest'
+          $exe = Resolve-Path packaging/windows/output/TradeJournal-MT5-Setup.exe
+          $p = Start-Process $exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$dir`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or !(Test-Path "$dir/Start-Journal.cmd")) { throw 'Install failed' }
+          New-Item -ItemType Directory "$dir/apps/web/data" -Force | Out-Null
+          Set-Content "$dir/apps/web/data/preservation-test.txt" 'keep'
+          $p = Start-Process "$dir/unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or !(Test-Path "$dir/apps/web/data/preservation-test.txt")) { throw 'Uninstall preservation failed' }
+      - name: Generate checksum
+        shell: pwsh
+        run: |
+          $file = Get-Item packaging/windows/output/TradeJournal-MT5-Setup.exe
+          $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content packaging/windows/output/SHA256SUMS.txt "$hash  $($file.Name)" -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-installer
+          path: packaging/windows/output/*
+          if-no-files-found: error
