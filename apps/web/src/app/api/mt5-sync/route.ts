@@ -44,12 +44,27 @@ export const POST = handler(async (request: Request) => {
     db.update(accounts).set({snapshotJson:JSON.stringify(snapshot)}).where(eq(accounts.id,accountId)).run();
     return ok({heartbeat:true});
   }
-  const rows = mapMt5Deals(body.deals, offset);
+  const incremental = body.mode === "incremental";
+  const known = new Map(existing.map(e => [JSON.parse(e.importMetadataJson!).id,e]));
+  const seeds = new Map<string,{group:string;symbol:string;quantity:number}>();
+  for (const e of existing) {
+    const group = JSON.parse(e.importMetadataJson!).group;
+    const seed = seeds.get(group) ?? {group,symbol:e.symbol,quantity:0};
+    seed.quantity += e.quantity * (e.side === "buy" ? 1 : -1);
+    seeds.set(group,seed);
+  }
+  // Incremental batches must contain only new tickets; retries fall back to full reconciliation.
+  if (incremental) requireValue(body.deals.every((d: {ticket?:string}) => d && !known.has(d.ticket)), "Retry with full history.");
+  const rows = mapMt5Deals(body.deals, offset, incremental ? [...seeds.values()] : []);
+  if (incremental) {
+    const latest = existing.reduce((max,e)=>Math.max(max,Date.parse(e.executedAt)),0);
+    requireValue(rows.every(e=>Date.parse(e.executedAt)>latest), "Backdated execution: retry with full history.");
+  }
   for (const row of rows) requireValue(!executionProblem(row, "sync"), "Invalid execution.");
   const snapshot = body.snapshot === undefined ? undefined : validateMt5Snapshot(body.snapshot);
   // Reject corrections or missing previously synced tickets rather than duplicating them.
   const byId = new Map(rows.map(r => [r.importMetadata!.id, r]));
-  for (const old of existing) {
+  for (const old of incremental ? [] : existing) {
     const meta = JSON.parse(old.importMetadataJson!);
     const row = byId.get(meta.id);
     requireValue(row && row.symbol === old.symbol && row.side === old.side &&
