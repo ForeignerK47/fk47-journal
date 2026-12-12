@@ -35,6 +35,23 @@ function copyTree(src, dst, ancestors = new Set()) {
 console.log("Copying standalone runtime:", source);
 copyTree(source, target);
 console.log("Standalone runtime copied");
+// Include the complete installed dependency trees, not only Next's traced
+// subset. Preserve their original resolution hierarchy and native binaries.
+for (const rel of ["node_modules", "apps/web/node_modules", "packages/core/node_modules", "packages/importers/node_modules"]) {
+  const original = path.join(root, rel);
+  if (fs.existsSync(original)) {
+    console.log("Completing dependency tree:", rel);
+    copyTree(original, path.join(target, rel));
+  }
+}
+// Fail before compiling an installer if Next's startup dependencies cannot resolve.
+const { createRequire } = require("node:module");
+const appRequire = createRequire(path.join(target, "apps/web/server.js"));
+const nextRequire = createRequire(appRequire.resolve("next/package.json"));
+for (const name of ["styled-jsx/package.json", "react/package.json", "react-dom/package.json"]) {
+  const resolved = nextRequire.resolve(name);
+  if (!resolved.startsWith(target + path.sep)) throw new Error("Dependency escaped payload: " + resolved);
+}
 const app = path.join(target, "apps/web");
 if (!fs.existsSync(path.join(app, "server.js"))) throw new Error("Missing standalone server");
 fs.cpSync(path.join(root, "apps/web/.next/static"), path.join(app, ".next/static"), { recursive: true });
