@@ -26,7 +26,7 @@ void OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &
 void OnTimer()
 {
  static datetime last=0;
- if(!dirty && TimeLocal()-last<60)return;
+
  if(!TerminalInfoInteger(TERMINAL_CONNECTED))return;
  if(!HistorySelect(0,TimeCurrent()+86400)){Print("HistorySelect failed");return;}
  string login=IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN));
@@ -59,7 +59,23 @@ void OnTimer()
    ",\"fee\":"+Num(fee)+
    ",\"profit\":"+Num(HistoryDealGetDouble(t,DEAL_PROFIT))+"}";
  }
- body+="]}";
+ body+="],\"snapshot\":{\"balance\":"+Num(AccountInfoDouble(ACCOUNT_BALANCE))+",\"equity\":"+Num(AccountInfoDouble(ACCOUNT_EQUITY))+",\"positions\":[";
+ int total=PositionsTotal();
+ for(int i=0;i<total;i++)
+ {
+  if(PositionGetTicket(i)==0)return;
+  if(i>0)body+=",";
+  body+="{\"id\":"+Q(IntegerToString(PositionGetInteger(POSITION_IDENTIFIER)))+
+   ",\"symbol\":"+Q(PositionGetString(POSITION_SYMBOL))+
+   ",\"side\":"+Q(PositionGetInteger(POSITION_TYPE)==POSITION_TYPE_BUY?"buy":"sell")+
+   ",\"quantity\":"+Num(PositionGetDouble(POSITION_VOLUME))+
+   ",\"entry\":"+Num(PositionGetDouble(POSITION_PRICE_OPEN))+
+   ",\"sl\":"+Num(PositionGetDouble(POSITION_SL))+
+   ",\"tp\":"+Num(PositionGetDouble(POSITION_TP))+
+   ",\"profit\":"+Num(PositionGetDouble(POSITION_PROFIT))+"}";
+ }
+ if(PositionsTotal()!=total)return;
+ body+="]}}";
  char data[], response[];
  string headers;
  int n=StringToCharArray(body,data,0,WHOLE_ARRAY,CP_UTF8);
