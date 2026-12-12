@@ -39,7 +39,7 @@ interface AccountRow {
   lastSyncAt: string | null;
   archivedAt: string | null;
   connected: boolean;
-  snapshot: { equity: number; positions: unknown[] } | null;
+  snapshot: { equity: number; balance?: number; positions: unknown[] } | null;
 }
 
 export default function AccountsPage() {
@@ -174,6 +174,7 @@ function Accounts() {
             <CardContent className="space-y-3">
               {account.snapshot && (
                 <div className="text-sm">
+                  {account.snapshot.balance !== undefined && <div>Broker balance: <MonetaryValue>{fmtMoney(account.snapshot.balance)}</MonetaryValue></div>}
                   Broker equity:{" "}
                   <span className="tnum font-medium">
                     <MonetaryValue>{fmtMoney(account.snapshot.equity)}</MonetaryValue>
