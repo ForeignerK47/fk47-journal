@@ -1,37 +1,560 @@
-# FK47 Journal
+<div align="center">
+  <img src="apps/web/public/fk47.svg" width="96" alt="FK47 Journal logo" />
+  <h1>FK47 Journal</h1>
+  <p><strong>Your trades. Your data. Your journal.</strong></p>
+  <p>Open-source, local-first trading journal with automatic MetaTrader 5 synchronization, trade analytics, performance review and SQLite backups.</p>
+  <p>
+    <a href="https://github.com/ForeignerK47/fk47-journal/releases">Downloads</a> ·
+    <a href="#5-installation-from-scratch">Installation</a> ·
+    <a href="#7-connect-metatrader-5">MT5 setup</a> ·
+    <a href="#11-updating-the-journal">Updates</a> ·
+    <a href="#14-troubleshooting">Troubleshooting</a>
+  </p>
+  <a href="https://github.com/ForeignerK47/fk47-journal/actions/workflows/mt5-validation.yml"><img src="https://github.com/ForeignerK47/fk47-journal/actions/workflows/mt5-validation.yml/badge.svg?branch=feature%2Fmt5-auto-sync" alt="Validation workflow" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
+</div>
 
-<img src="apps/web/public/fk47.svg" width="64" alt="FK47 Journal logo" />
+> **Release status:** This repository is under development. A successful CI build is not proof of a fully tested live update. Use the Releases page to check whether a stable version has actually been published. Test on a demo account before relying on MT5 synchronization on a live or funded account.
 
-Independent, local-first trading journal with read-only MetaTrader 5 synchronization. Based on [LuxAlgo's original Trade Journal](https://github.com/LuxAlgo/trade-journal), under the MIT license. Not affiliated with or endorsed by LuxAlgo.
+## Contents
 
-## Windows quick start
+1. [Overview](#1-overview)
+2. [Features](#2-features)
+3. [How it works](#3-how-it-works)
+4. [System requirements](#4-system-requirements)
+5. [Installation from scratch](#5-installation-from-scratch)
+6. [First launch and daily operation](#6-first-launch-and-daily-operation)
+7. [Connect MetaTrader 5](#7-connect-metatrader-5)
+8. [Broker timezone and reconciliation](#8-broker-timezone-and-reconciliation)
+9. [Using the journal](#9-using-the-journal)
+10. [Security and privacy](#10-security-and-privacy)
+11. [Updating the journal](#11-updating-the-journal)
+12. [Backups and restoration](#12-backups-and-restoration)
+13. [Moving or uninstalling](#13-moving-or-uninstalling)
+14. [Troubleshooting](#14-troubleshooting)
+15. [Developer setup](#15-developer-setup)
+16. [Testing and release process](#16-testing-and-release-process)
+17. [Limitations and FAQ](#17-limitations-and-faq)
+18. [Support and license](#18-support-and-license)
 
-1. Install Node.js LTS (22 or newer) from https://nodejs.org/ and reopen your terminal.
-2. Download the CMD ZIP and matching SHA-256 file from [Releases](https://github.com/ForeignerK47/fk47-journal/releases). If no stable release exists, wait for publication.
-3. Verify the ZIP with `Get-FileHash -Algorithm SHA256 .\TradeJournal-CMD.zip` and compare with the checksum file.
-4. Extract the ZIP into a new folder. Never extract over an existing installation.
-5. Double-click Install-Journal.cmd. It installs pinned dependencies, tests and builds the application.
-6. Open http://127.0.0.1:3000. For subsequent sessions use Start-Journal.cmd.
-7. Follow the [MT5 setup guide](bridges/mt5/README.md).
+## 1. Overview
 
-No EXE installer, Python bridge, or administrator access is intended for normal journal operation. Internet access is required for installation and update checks.
+FK47 Journal is an independent fork of [LuxAlgo Trade Journal](https://github.com/LuxAlgo/trade-journal). It adds a Windows-oriented installation workflow and a native MQL5 Expert Advisor (EA) for read-only MT5 account synchronization while retaining the inherited journal features.
 
-## Features
+The journal runs on your own computer. Your browser is the interface, not the storage location. The default database is a local SQLite file. No paid journal subscription or hosted journal account is required. Optional external AI or market-data providers may have their own fees and privacy policies.
 
-MT5 history and account snapshots, trade analytics, calendar, journal, playbooks, prop firm tracking, manual and file imports, and local SQLite storage. MT5 synchronization does not place orders. Other inherited integrations remain available where supported.
+The supported end-user installation is the CMD source distribution. There is no supported EXE installer or Python bridge.
 
-## Updates and backups
+## 2. Features
 
-Use Check for updates in the sidebar. Stable releases only; the updater verifies the ZIP checksum and creates a separate installation with a consistent SQLite snapshot. Keep the old folder until the new journal is verified. Do not run both installations simultaneously. Older unversioned installations require a manual migration.
+| Area | Function |
+| --- | --- |
+| Dashboard | Review trading performance and account-level statistics |
+| Trades | Inspect individual trades, execution details and journal annotations |
+| Reports | Analyze trading performance and patterns |
+| Calendar | Review trading activity by date |
+| Journal | Maintain daily trading reviews |
+| Notebook | Keep trading notes |
+| Playbooks | Organize trading setups and review adherence |
+| Missed trades | Record opportunities not taken |
+| Progress | Review development over time |
+| Prop firms | Track funded-account information |
+| Accounts | Separate trading accounts and monitor MT5 connection status |
+| Import | Manual and supported file-based imports |
+| Settings | Configure optional integrations and preferences |
+| MT5 EA | Synchronize buy/sell deals, balance, equity and open positions |
+| Backups | Automatic daily SQLite snapshots |
+| Updates | Stable-release checking and side-by-side migration |
 
-Automatic daily backups are stored under Downloads/TradingJournalBackups in installation-specific subfolders. The first successful snapshot of each UTC day is retained. Keep an additional independent copy; backups on the same disk do not protect against disk failure.
+MT5 is the custom automatic synchronization integration of this fork. Other inherited integrations are not independently certified by FK47 Journal.
 
-See [installation and troubleshooting](docs/windows-installation.md).
+## 3. How it works
 
-## Development
+```text
+MetaTrader 5 desktop
+  └── LuxJournalSync.mq5 (read-only EA)
+        └── HTTP POST + private connection token
+              └── 127.0.0.1:3000/api/mt5-sync
+                    └── Next.js journal server
+                          ├── SQLite database
+                          ├── Analytics and browser interface
+                          └── Daily backup snapshots
+```
 
-Node.js 22+, pnpm 11.0.8. Run `pnpm install --frozen-lockfile`, `pnpm test`, `pnpm typecheck`, and `pnpm build`. Windows CMD installation is the supported end-user path for this fork.
 
-## License
+The EA sends account-bound data using a token. The server validates incoming deals, maps them into executions and reconstructs trades. MT5 deal identifiers are used to avoid duplicate imports. The EA attempts incremental synchronization after trade activity, sends account snapshots on its timer and performs a full history reconciliation approximately hourly.
 
-[MIT](LICENSE). Original upstream copyright and [trademark policy](TRADEMARKS.md) retained. FK47 Journal is an independent fork. Not investment advice.
+Both the MT5 terminal and journal server must be running for live synchronization. The EA does not place, modify or close orders. The journal is not an execution platform or risk enforcement system.
+
+## 4. System requirements
+
+| Requirement | Recommendation |
+| --- | --- |
+| Operating system | Windows 10 or 11 |
+| Node.js | LTS, version 22 or newer; Node 24 is used in CI |
+| Package manager | pnpm 11.0.8, invoked automatically through npm |
+| Browser | Current Edge, Chrome, Firefox or equivalent |
+| Trading terminal | MetaTrader 5 desktop for Windows |
+| Network | Internet for dependencies, GitHub updates and broker connectivity |
+| Storage | Sufficient space for source, dependencies, builds, data and backups |
+| Permissions | Writable local user folder; normal journal operation does not require elevation |
+
+Developer Mode, Python, Docker and global pnpm installation are not required for the normal Windows CMD workflow. Git is optional unless cloning or developing the project.
+
+Official downloads: [Node.js](https://nodejs.org/en/download), [MetaTrader 5](https://www.metatrader5.com/en/download), [Git for Windows](https://git-scm.com/download/win).
+
+## 5. Installation from scratch
+
+### 5.1 Install Node.js
+
+Download the Windows LTS installer from [nodejs.org](https://nodejs.org/en/download). Complete installation, then close and reopen PowerShell. Alternatively, if Windows Package Manager is available:
+
+~~~powershell
+winget install --id OpenJS.NodeJS.LTS -e
+~~~
+
+Verify the installation:
+
+~~~powershell
+node --version
+npm.cmd --version
+where.exe node
+where.exe npm.cmd
+~~~
+
+Node must report version 22 or newer. Use npm.cmd rather than npm in PowerShell to avoid npm.ps1 execution-policy errors.
+
+### 5.2 Download the journal
+
+Open [FK47 Journal Releases](https://github.com/ForeignerK47/fk47-journal/releases). Download both files from the same stable release:
+
+- TradeJournal-CMD.zip
+- TradeJournal-CMD.zip.sha256
+
+If no stable release exists, do not assume a version has been published. Developers and testers may obtain a development artifact from a successful [MT5 validation run](https://github.com/ForeignerK47/fk47-journal/actions/workflows/mt5-validation.yml). GitHub Actions artifacts are outer ZIP containers; extract them first to obtain the inner distribution ZIP and checksum. Development artifacts are not stable releases and may lack version metadata required by the in-app updater.
+
+### 5.3 Verify the download
+
+Open PowerShell. Assuming both release files are in Downloads:
+
+~~~powershell
+Set-Location "$env:USERPROFILE\Downloads"
+Get-FileHash -LiteralPath ".\TradeJournal-CMD.zip" -Algorithm SHA256
+Get-Content -LiteralPath ".\TradeJournal-CMD.zip.sha256"
+~~~
+
+Compare all 64 hexadecimal characters, ignoring letter case. For an automatic comparison:
+
+~~~powershell
+$expected = ((Get-Content ".\TradeJournal-CMD.zip.sha256" -Raw).Trim() -split '\s+')[0]
+$actual = (Get-FileHash ".\TradeJournal-CMD.zip" -Algorithm SHA256).Hash
+if ($expected -notmatch '^[a-fA-F0-9]{64}$' -or $actual -ne $expected) { throw "Checksum mismatch. Stop." }
+Write-Host "SHA-256 verified"
+~~~
+
+A checksum detects corruption or mismatch against the published checksum; it is not a digital publisher signature. Only download from the intended repository.
+
+### 5.4 Extract into a new folder
+
+Use File Explorer > right-click the ZIP > Extract All, or run:
+
+~~~powershell
+$destination = Join-Path $env:USERPROFILE "Downloads\FK47-Fresh"
+if (Test-Path $destination) { throw "Choose a new empty destination." }
+Expand-Archive -LiteralPath ".\TradeJournal-CMD.zip" -DestinationPath $destination
+Set-Location (Join-Path $destination "TradingJournal")
+Get-ChildItem
+~~~
+
+Never extract over a working journal. The internal directory is currently named TradingJournal for distribution compatibility.
+
+### 5.5 Install and build
+
+Double-click Install-Journal.cmd in the extracted TradingJournal directory, or run:
+
+~~~powershell
+.\Install-Journal.cmd
+~~~
+
+The installer performs dependency installation in copy mode, automated tests, type checking and a local production build. It then starts the journal. Allow it to finish; do not close the window during installation. A successful installation reports:
+
+~~~text
+Installation and validation complete.
+~~~
+
+If any stage fails, resolve the error before proceeding. Do not skip validation.
+
+### 5.6 Manual equivalent commands (advanced)
+
+Run from the repository root, one command at a time, checking each result:
+
+~~~powershell
+npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm install --frozen-lockfile --package-import-method=copy
+npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm test
+npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm typecheck
+$env:JOURNAL_LOCAL_BUILD = "1"
+npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm build
+Remove-Item Env:JOURNAL_LOCAL_BUILD
+.\Start-Journal.cmd
+~~~
+
+The CMD launcher is preferred over directly running next start because it configures backups and the update handoff.
+
+## 6. First launch and daily operation
+
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). A fresh journal should not contain your previous trades until you import or synchronize them.
+
+For later sessions, double-click Start-Journal.cmd or run:
+
+~~~powershell
+.\Start-Journal.cmd
+~~~
+
+Keep the CMD window open while trading. Closing the browser tab does not necessarily stop the server. To stop the server, press Ctrl+C in its terminal and confirm if prompted. Check that port 3000 is no longer listening before starting another installation:
+
+~~~powershell
+Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue
+~~~
+
+No output normally means there is no listener. Do not terminate an unfamiliar process just because it uses the port.
+
+## 7. Connect MetaTrader 5
+
+### 7.1 Prepare your account
+
+Start with a demo account. For live or funded accounts, confirm the broker or prop firm's EA rules first. Obtain the exact MT5 login, broker server name, account currency and broker timezone. Do not enter your trading password into the journal's MT5 connection form.
+
+### 7.2 Create the connection
+
+Open Accounts in FK47 Journal, locate the MT5 connection panel and create a connection. Enter the actual login, server and currency. Configure the broker timezone or fixed UTC offset as described below. Copy the generated one-time token privately. Each account needs its own connection and token.
+
+### 7.3 Install the EA
+
+In MT5 choose File > Open Data Folder. Open MQL5 > Experts. From your journal installation, copy:
+
+~~~text
+bridges\mt5\LuxJournalSync.mq5
+~~~
+
+into that Experts folder. The legacy EA filename is retained for compatibility.
+
+### 7.4 Compile
+
+Press F4 in MT5 to open MetaEditor. Open the copied LuxJournalSync.mq5 file and press F7. Require zero compilation errors. Review warnings before proceeding. The source distribution does not include a compiled EX5.
+
+Return to MT5 and refresh Expert Advisors in the Navigator if necessary.
+
+### 7.5 Allow the local WebRequest
+
+Go to Tools > Options > Expert Advisors. Enable Allow WebRequest for listed URL and add exactly:
+
+~~~text
+http://127.0.0.1:3000
+~~~
+
+Do not enable DLL imports for this EA. No remote journal URL is supported by the EA.
+
+### 7.6 Attach and configure
+
+Open one chart in the connected MT5 account and attach LuxJournalSync from Navigator > Expert Advisors. The chart symbol and timeframe do not restrict the account history collected. Configure:
+
+| Input | Value |
+| --- | --- |
+| JournalUrl | http://127.0.0.1:3000/api/mt5-sync |
+| SyncToken | Your private token from the journal |
+| SyncSeconds | 5 (default) |
+
+Allow algorithmic trading for the EA and enable the terminal's Algo Trading control as required. The EA is read-only but still runs as an Expert Advisor.
+
+### 7.7 Confirm synchronization
+
+Inspect the Experts tab in MT5 for successful sync messages. Open Accounts in the journal and check last synchronization, balance, equity and open positions. A zero-deal heartbeat is not necessarily an error. Successful logs may be suppressed between full syncs or new deals.
+
+The connection indicator is inferred from the last successful heartbeat, not a direct view of the terminal. If it becomes delayed or offline, check both applications.
+
+### 7.8 Multiple accounts and token rotation
+
+Use a separate running MT5 terminal for each simultaneously synchronized account. Bind each token to the correct login and server. Avoid attaching multiple copies of the EA for the same account. If a token is exposed, rotate it in the journal and replace the EA input. Disconnecting revokes synchronization access; do not assume it deletes historical trades.
+
+Official reference: [MQL5 WebRequest](https://www.mql5.com/en/docs/network/webrequest).
+
+## 8. Broker timezone and reconciliation
+
+MT5 timestamps follow broker server time. Your Windows timezone is not necessarily the broker timezone.
+
+Use a verified historical IANA timezone if the broker follows a known daylight-saving schedule. Otherwise use a fixed UTC offset only when appropriate. Example offsets: UTC+2 = 120 minutes; UTC+3 = 180 minutes; UTC-5 = -300 minutes. These are examples, not broker-specific recommendations.
+
+Compare the broker clock with a trusted UTC clock and confirm historical DST rules with the broker. Ambiguous DST timestamps can be rejected rather than silently guessed.
+
+Before trusting statistics, compare journal and MT5 account history for:
+
+- Symbols, direction, volume, entry and exit prices.
+- Open and close timestamps.
+- Gross P&L, commission, swap, fees and net P&L.
+- Partial exits, hedging and reversals.
+- Balance, equity and open positions.
+- Reconnection and duplicate prevention after restarting both applications.
+
+Use demo trades for testing; never place a funded-account trade solely to test the journal. Deposits and withdrawals are not ordinary trade P&L. Observed SL/TP changes are snapshots, not guaranteed complete historical order records.
+
+## 9. Using the journal
+
+Start with Accounts to select or create the account you want to analyze. Review Dashboard for aggregate statistics, Trades for individual records, Calendar for daily activity and Reports for patterns. Add notes and review setups in Journal, Notebook and Playbooks. Use Missed trades to record opportunities not executed, and Prop firms to organize funded-account information.
+
+Do not manually import the same executions into an MT5-synchronized account unless you have verified how they will be reconciled. Separate manual or imported accounts are safer for unrelated data.
+
+Optional AI and market-data settings are not necessary for basic MT5 synchronization. If enabled, they may send selected information to external providers. Review provider terms and the [market-data documentation](docs/market-data.md).
+
+## 10. Security and privacy
+
+The Windows launcher binds the server to 127.0.0.1. Do not forward port 3000 to the internet. Keep tokens, database files, backups, attachments, encryption keys and API credentials private. Local storage does not mean every file is encrypted. Optional external integrations can transmit data outside your computer.
+
+The default database path relative to the installation root is:
+
+~~~text
+apps\web\data\journal.db
+~~~
+
+Preserve the entire data directory, including ancillary files and any SQLite sidecars, when making a stopped-server copy. Never upload your data directory to GitHub. Do not share screenshots containing tokens or private account details.
+
+Advanced environment settings are documented in [.env.example](.env.example). Custom data directories or environment files require manual update planning. Do not change these settings merely to follow the standard installation guide.
+
+## 11. Updating the journal
+
+### 11.1 In-app update
+
+For a versioned stable installation launched with Start-Journal.cmd:
+
+1. Open the sidebar and click Check for updates.
+2. Review installed and latest stable version.
+3. If a newer version is available, save your work and click Install update.
+4. Follow the CMD window. The server will stop for migration.
+5. The updater downloads the stable ZIP and checksum, verifies the hash and package version, builds in a separate folder and creates a WAL-aware SQLite snapshot.
+6. The new launcher is requested to start after migration.
+7. Verify the new journal before removing the old installation.
+
+The original installation remains available for recovery. This is a side-by-side update, not an in-place overwrite. Do not run both copies simultaneously. Full live one-click acceptance testing is a release requirement and must not be inferred from passing CI alone.
+
+### 11.2 Manual CMD update
+
+Stop the journal and run from its root:
+
+~~~powershell
+.\Update-Journal.cmd
+~~~
+
+This uses the local PowerShell updater and checks for a stable release. Start the new installation from the folder reported by the updater. Do not use a stale updater from a development ZIP as if it were the current stable updater.
+
+### 11.3 Older or unversioned installations
+
+If JOURNAL_VERSION is missing, the in-app updater cannot reliably compare installed versions. Keep the original installation and external backups. Use a tested migration path or request help before moving live data. Never invent a version file to bypass the guard.
+
+### 11.4 Post-update checklist
+
+Verify account count, trade count, P&L, annotations, attachments, MT5 token binding, connection heartbeat and backups. Recompile and replace the EA manually if release notes require an EA update.
+
+If migration fails, stop the failed installation and restart the original using Start-Journal.cmd. Any trades or annotations added only to the new database will not automatically appear in the old copy. Preserve both before attempting recovery.
+
+## 12. Backups and restoration
+
+### 12.1 Automatic backups
+
+Start-Journal.cmd enables SQLite online backup at database startup and checks hourly for a new UTC day. The first successful backup for each UTC day is retained indefinitely.
+
+Default backup location:
+
+~~~text
+%USERPROFILE%\Downloads\TradingJournalBackups\<installation-id>\journal-YYYY-MM-DD.db
+~~~
+
+The installation ID is derived from the real database directory path. Moving or renaming the installation can create a new backup subfolder. The backup code verifies SQLite integrity and normalizes the snapshot journal mode. The destination filesystem must support hard links.
+
+List backups in PowerShell:
+
+~~~powershell
+Get-ChildItem "$env:USERPROFILE\Downloads\TradingJournalBackups" -Recurse -Filter "journal-*.db" |
+  Sort-Object LastWriteTime -Descending |
+  Select-Object FullName, Length, LastWriteTime
+~~~
+
+These are database snapshots, not necessarily complete backups of attachments and encryption keys. Keep a separate copy of the entire stopped data directory on another disk.
+
+### 12.2 Manual full backup
+
+Stop the server and verify port 3000 is free. Run from the journal root:
+
+~~~powershell
+if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw "Stop the journal first." }
+$backup = Join-Path $env:USERPROFILE ("Downloads\FK47-FullBackup-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+if (Test-Path $backup) { throw "Backup destination exists." }
+Copy-Item -LiteralPath ".\apps\web\data" -Destination $backup -Recurse
+Get-ChildItem -LiteralPath $backup
+~~~
+
+Keep this copy private and preferably on another physical drive. Do not copy only a live journal.db while SQLite is writing to WAL.
+
+### 12.3 Test a database backup without touching live data
+
+Run from a working installation root after dependencies are installed. Set the source to the actual backup file you selected:
+
+~~~powershell
+$source = Read-Host "Enter the full path to the backup .db file"
+$test = Join-Path ([IO.Path]::GetTempPath()) ("FK47-Restore-" + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $test | Out-Null
+Copy-Item -LiteralPath $source -Destination (Join-Path $test "restored.db")
+Push-Location ".\apps\web"
+node -e "const D=require('better-sqlite3');const d=new D(process.argv[1],{readonly:true,fileMustExist:true});try{const r=d.pragma('integrity_check',{simple:true});console.log('Integrity:',r);if(r!=='ok')process.exitCode=1;for(const t of ['trades','accounts'])console.log(t,d.prepare('SELECT COUNT(*) AS n FROM '+t).get().n)}finally{d.close()}" (Join-Path $test "restored.db")
+Pop-Location
+~~~
+
+An integrity result of ok verifies SQLite structural integrity, not that every recent trade or attachment is present. Compare record counts and dates with your expectations.
+
+### 12.4 Restore safely
+
+Restore into a separate, stopped installation, not over the only working database. Preserve the destination's entire existing data directory under a different name first. For full restoration, copy the complete stopped data backup into the new data directory. For database-only restoration, use a verified normalized snapshot and separately restore necessary ancillary files from a matching backup. Never combine unrelated WAL or SHM files with a restored database.
+
+Start only the restored installation and verify account settings, trades, P&L and attachments. Reconnect MT5 if needed. Do not delete the original until the restored copy is accepted.
+
+## 13. Moving or uninstalling
+
+To move or rename the installation, stop the server, make a full backup, move the folder and rerun Install-Journal.cmd if dependencies contain stale paths. Automatic backup identity may change.
+
+To uninstall, stop the server, remove the EA from its MT5 chart if no longer needed, preserve the data and external backups, then delete only the intended installation folder through File Explorer. Node.js can be removed separately from Windows Settings > Apps if no other software needs it. Removing the journal does not remove your broker's MT5 history.
+
+## 14. Troubleshooting
+
+| Problem | What to do |
+| --- | --- |
+| Node not recognized | Install Node LTS and reopen the terminal; run where.exe node |
+| npm.ps1 cannot be loaded | Use npm.cmd in PowerShell |
+| pnpm UNKNOWN / EPERM | Close journal and file-using processes, verify permissions and disk space, rerun installer |
+| Symlink privilege error | Use current local CMD build; do not enable Developer Mode merely to bypass an unexplained failure |
+| Missing BUILD_ID | Run Install-Journal.cmd successfully |
+| Port 3000 already in use | Identify the listener; stop the other journal |
+| Browser does not open | Open http://127.0.0.1:3000 manually |
+| Unsafe download warning | Verify origin and checksum before trusting the file |
+| Unsigned PowerShell script | Use Update-Journal.cmd; do not disable system-wide execution policy |
+| Update destination exists | Inspect it; move failed staging folder aside only after identifying the working installation |
+| Checksum mismatch | Stop and redownload both assets from the same release |
+| No stable release found | Continue with current installation; check Releases |
+| SQLite busy / WAL | Stop the journal; use WAL-aware migration; never delete live sidecars |
+| MT5 HTTP 401 | Verify token and exact login/server binding |
+| MT5 WebRequest fails | Check allowed URL, EA inputs, Algo Trading and local server |
+| Incorrect trade timestamps | Verify broker timezone and historical DST |
+| Missing history | Check broker history availability and EA logs; reconcile manually |
+| Backup missing | Check server logs, folder permissions, free space and hard-link support |
+
+### 14.1 Dependency repair
+
+From the installation root, with the journal stopped:
+
+~~~powershell
+npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm install --frozen-lockfile --force --package-import-method=copy
+.\Install-Journal.cmd
+~~~
+
+This reinstalls dependencies; it is not a database reset. If it fails, retain the error output and seek help. Do not delete the data folder or disable antivirus protections.
+
+### 14.2 Identify a port conflict
+
+~~~powershell
+Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue |
+  Select-Object LocalAddress, LocalPort, OwningProcess
+~~~
+
+Use Task Manager to identify the owning process. Close it normally if it is your old journal.
+
+### 14.3 PowerShell policy
+
+The supplied Update-Journal.cmd uses process-scoped RemoteSigned and unblocks its own updater script. Managed enterprise policies can still prevent execution. Do not set execution policy to Unrestricted or Bypass globally. See [Microsoft execution policy documentation](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies).
+
+## 15. Developer setup
+
+Install [Git](https://git-scm.com/download/win) and Node LTS. Clone the active branch:
+
+~~~powershell
+git clone --branch feature/mt5-auto-sync https://github.com/ForeignerK47/fk47-journal.git
+Set-Location fk47-journal
+npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm install --frozen-lockfile --package-import-method=copy
+npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm dev
+~~~
+
+Development mode is not the supported production updater path. Keep development databases separate from real trading data.
+
+Repository layout:
+
+~~~text
+apps/web/                  Next.js application and SQLite server
+packages/core/             Trade reconstruction and analytics
+packages/importers/        Import adapters
+bridges/mt5/               Native MQL5 EA
+docs/                      Documentation
+.github/workflows/         Validation and release automation
+Install-Journal.cmd        Dependency installation and build
+Start-Journal.cmd          Local launcher
+Journal-Launcher.cjs       Server and update handoff
+Update-Journal.cmd         Manual update entry point
+Update-Journal.ps1         Stable release migration
+~~~
+
+## 16. Testing and release process
+
+Run from the repository root:
+
+~~~powershell
+npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm test
+npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm typecheck
+node --check Journal-Launcher.cjs
+Push-Location apps\web
+node --test upgrade-snapshot.test.cjs
+Pop-Location
+$env:JOURNAL_LOCAL_BUILD = "1"
+npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm build
+Remove-Item Env:JOURNAL_LOCAL_BUILD
+~~~
+
+CI validates Windows and Ubuntu, updater syntax, automated tests, WAL-aware migration, type checking, production build and Windows CMD installation without starting the server. The distribution job packages tracked source and generates SHA-256. These tests do not compile the EA or prove the full live updater path.
+
+Maintainers: use [Actions](https://github.com/ForeignerK47/fk47-journal/actions) to verify the exact revision, then dispatch FK47 draft release on the development branch with a stable version such as v1.0.0. Review the generated draft, version metadata, ZIP and checksum. Perform local acceptance testing and updater recovery testing before publication. Draft releases are not offered by the stable updater.
+
+## 17. Limitations and FAQ
+
+**Is it free?** The journal is MIT-licensed; optional external services can charge separately.
+
+**Does it trade for me?** No. The MT5 EA reads account history and position snapshots.
+
+**Does MT5 have to remain open?** Yes, for live synchronization. The journal also needs to be running.
+
+**Can it import unlimited history?** No. The EA currently limits a full synchronization to 20,000 buy/sell deals. Broker-truncated or corrected history may require manual reconciliation.
+
+**Does it record every SL/TP modification?** No. Changes between observed snapshots may be missed.
+
+**Does it handle every broker timezone?** Historical timezone conversion depends on correct configuration; ambiguous DST timestamps may be rejected.
+
+**Can I use it with a funded account?** Only if the relevant rules allow the EA. Test on demo first.
+
+**Is there an EXE installer?** No supported EXE distribution. Use the CMD ZIP.
+
+**Does the update also replace the EA?** No. EA copying and compilation are manual.
+
+**Is a backup on Downloads enough?** No. A failure of the same disk can destroy both the journal and its backups.
+
+**Can I access it from another device?** The supported Windows launcher is localhost-only. Remote access is outside this setup.
+
+**Is CI success a guarantee?** No. Broker behavior, MT5 compilation, local permissions and full live updates require separate acceptance testing.
+
+## 18. Support and license
+
+For bugs, use [GitHub Issues](https://github.com/ForeignerK47/fk47-journal/issues). Include journal version or commit, Windows and Node versions, steps to reproduce and sanitized error messages. Never attach private databases, tokens or account credentials.
+
+Additional resources:
+
+- [Windows installation and recovery guide](docs/windows-installation.md)
+- [MT5 EA setup](bridges/mt5/README.md)
+- [GitHub releases](https://github.com/ForeignerK47/fk47-journal/releases)
+- [Validation runs](https://github.com/ForeignerK47/fk47-journal/actions)
+- [MIT license](LICENSE)
+- [Upstream trademark policy](TRADEMARKS.md)
+- [Original LuxAlgo Trade Journal](https://github.com/LuxAlgo/trade-journal)
+
+FK47 Journal is an independent fork, not affiliated with or endorsed by LuxAlgo or MetaQuotes. Original copyright and license notices are retained. The software is provided as-is. It is a recordkeeping and analysis tool, not investment advice or a guarantee of trading performance.
