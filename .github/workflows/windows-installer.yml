@@ -16,8 +16,10 @@ jobs:
       - name: Build standalone runtime on CI
         shell: pwsh
         run: |
-          & npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm install --frozen-lockfile --package-import-method=copy
+          & npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm install --frozen-lockfile --package-import-method=copy --config.node-linker=hoisted
           if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
+          # Keep the same linker for pnpm's dependency status check during build.
+          $env:npm_config_node_linker = 'hoisted'
           $env:JOURNAL_DATA_DIR = Join-Path $env:RUNNER_TEMP 'build-data'
           Remove-Item Env:JOURNAL_LOCAL_BUILD -ErrorAction SilentlyContinue
           & npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm build
