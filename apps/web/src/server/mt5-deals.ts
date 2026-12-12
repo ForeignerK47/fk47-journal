@@ -1,6 +1,7 @@
 import type { ImportedExecution } from "@luxalgo/journal-importers";
+import { mt5Utc } from "./mt5-time";
 import { requireValue } from "./api";
-export function mapMt5Deals(input: unknown[], offset: number, seed: {group:string;symbol:string;quantity:number}[] = []): ImportedExecution[] {
+export function mapMt5Deals(input: unknown[], offset: number, seed: {group:string;symbol:string;quantity:number}[] = [], zone?: string): ImportedExecution[] {
   const rows: ImportedExecution[] = [];
   const ids = new Set<string>();
   const symbols = new Map<string,string>();
@@ -36,7 +37,7 @@ export function mapMt5Deals(input: unknown[], offset: number, seed: {group:strin
       opposite && (d.entry === "inout" ? Math.abs(signed) > Math.abs(previous)+1e-9 :
       Math.abs(signed) <= Math.abs(previous)+1e-9), "Incomplete or inconsistent MT5 position history.");
     balances.set(group, Math.abs(previous+signed)<1e-9 ? 0 : previous+signed);
-    const timestamp = Number(d.time) - offset * 60000;
+    const timestamp = mt5Utc(Number(d.time), offset, zone);
     requireValue(timestamp > 0 && timestamp < 4102444800000, "Invalid timestamp.");
     rows.push({
       symbol: String(d.symbol), side: d.side as "buy" | "sell", quantity: Number(d.volume),
