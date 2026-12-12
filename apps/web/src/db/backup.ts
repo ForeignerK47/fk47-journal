@@ -1,5 +1,5 @@
 import Database from "better-sqlite3";
-import { mkdirSync, existsSync, linkSync, rmSync, realpathSync } from "node:fs";
+import { mkdirSync, existsSync, linkSync, rmSync, realpathSync, renameSync } from "node:fs";
 import { randomUUID, createHash } from "node:crypto";
 import { join } from "node:path";
 
@@ -9,7 +9,7 @@ export async function dailyBackup(sqlite: Database.Database, dir: string, now = 
   const folder = backupFolder && identity ? join(backupFolder, identity) : join(dir, "backups");
   mkdirSync(folder, { recursive: true });
   const target = join(folder, "journal-" + now.toISOString().slice(0,10) + ".db");
-  if (existsSync(target)) return;
+  const latest = join(folder, "journal-latest.db");
   const temp = target + "." + randomUUID() + ".tmp";
   try {
     await sqlite.backup(temp);
@@ -18,9 +18,11 @@ export async function dailyBackup(sqlite: Database.Database, dir: string, now = 
       if (check.pragma("journal_mode = DELETE", { simple: true }) !== "delete") throw new Error("Backup journal mode conversion failed");
       if (check.pragma("integrity_check", { simple: true }) !== "ok") throw new Error("Backup integrity check failed");
     } finally { check.close(); }
-    try { linkSync(temp, target); } catch (error) {
+    try { if (!existsSync(target)) linkSync(temp, target); } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
     }
+    // Publish only a verified snapshot; never remove the previous latest first.
+    renameSync(temp, latest);
   } finally {
     for (const suffix of ["", "-wal", "-shm", "-journal"]) rmSync(temp + suffix, { force: true });
   }
