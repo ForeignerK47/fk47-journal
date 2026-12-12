@@ -1,6 +1,7 @@
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { dailyBackup } from "./backup";
 import * as schema from "./schema";
 import { openJournalDatabase } from "./bootstrap";
 
@@ -11,7 +12,18 @@ const globalForDb = globalThis as unknown as { __journalDb?: ReturnType<typeof c
 const createDb = () => {
   const dir = dataDir();
   mkdirSync(dir, { recursive: true });
-  return drizzle(openJournalDatabase(join(dir, "journal.db")), { schema });
+  const sqlite = openJournalDatabase(join(dir, "journal.db"));
+  if (process.env.JOURNAL_AUTO_BACKUP === "1") {
+    let running = false;
+    const backup = async () => {
+      if (running) return;
+      running = true;
+      try { await dailyBackup(sqlite, dir); } catch (error) { console.error("Journal backup failed", error); } finally { running = false; }
+    };
+    void backup();
+    setInterval(backup, 60 * 60 * 1000).unref();
+  }
+  return drizzle(sqlite, { schema });
 };
 
 /** Singleton across Next dev hot reloads. */
