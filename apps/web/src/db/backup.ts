@@ -12,12 +12,15 @@ export async function dailyBackup(sqlite: Database.Database, dir: string, now = 
   const temp = target + "." + randomUUID() + ".tmp";
   try {
     await sqlite.backup(temp);
-    const check = new Database(temp, { readonly: true, fileMustExist: true });
+    const check = new Database(temp, { fileMustExist: true });
     try {
+      if (check.pragma("journal_mode = DELETE", { simple: true }) !== "delete") throw new Error("Backup journal mode conversion failed");
       if (check.pragma("integrity_check", { simple: true }) !== "ok") throw new Error("Backup integrity check failed");
     } finally { check.close(); }
     try { linkSync(temp, target); } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
     }
-  } finally { rmSync(temp, { force: true }); }
+  } finally {
+    for (const suffix of ["", "-wal", "-shm", "-journal"]) rmSync(temp + suffix, { force: true });
+  }
 }
