@@ -183,7 +183,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <div>
         Open source ·{" "}
         <a
-          href="https://github.com/ForeignerK47/trade-journal"
+          href="https://github.com/ForeignerK47/fk47-journal"
           className="underline underline-offset-2 hover:text-foreground"
           target="_blank"
           rel="noreferrer"
