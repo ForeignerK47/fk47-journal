@@ -8,9 +8,10 @@ import { ThemeProvider } from "@/components/theme";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 
 export const metadata: Metadata = {
-  title: "Trade Journal",
+  title: "FK47 Journal",
+  icons: { icon: "/fk47.svg" },
   description:
-    "The open-source trade journal — broker sync, deep analytics, daily journaling, and AI-native reflection. Self-hosted, free forever.",
+    "Independent open-source trading journal — MT5 sync, deep analytics, daily journaling, and AI-native reflection. Self-hosted, free forever.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
