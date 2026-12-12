@@ -10,7 +10,7 @@ let revision;
 const timer = setInterval(() => {
   if (!fs.existsSync(marker)) return;
   const value = fs.readFileSync(marker, "utf8");
-  if (!/^[a-f0-9]{40}$/.test(value)) return;
+  if (!/^v(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/.test(value)) return;
   revision = value;
   clearInterval(timer);
   child.kill();
@@ -20,6 +20,7 @@ child.on("exit", code => {
   clearInterval(timer);
   fs.rmSync(temp, { recursive: true, force: true });
   if (!revision) { process.exitCode = code || 0; return; }
-  const result = spawnSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "RemoteSigned", "-Command", "Unblock-File -LiteralPath './Update-Journal.ps1'; & './Update-Journal.ps1' -ExpectedRevision " + revision + " -StartAfter"], { cwd: root, stdio: "inherit" });
+  const result = spawnSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "RemoteSigned", "-Command", "$ErrorActionPreference='Stop'; Unblock-File -LiteralPath './Update-Journal.ps1'; & './Update-Journal.ps1' -ExpectedRevision " + revision + " -StartAfter"], { cwd: root, stdio: "inherit" });
+  if (result.status !== 0) console.error('Update failed. Restart the original installation using Start-Journal.cmd.');
   process.exitCode = result.status ?? 1;
 });
