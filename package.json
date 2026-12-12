@@ -1,11 +1,11 @@
 {
-  "name": "trade-journal-monorepo",
+  "name": "fk47-journal-monorepo",
   "private": true,
-  "description": "The open-source trade journal. Broker sync, deep analytics, daily journaling, and AI-native reflection. Self-hosted, free forever.",
+  "description": "FK47 Journal: local-first trading journal with MT5 synchronization and analytics.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/LuxAlgo/trade-journal.git"
+    "url": "git+https://github.com/ForeignerK47/fk47-journal.git"
   },
   "engines": {
     "node": ">=22"
