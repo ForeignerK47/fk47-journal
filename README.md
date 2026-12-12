@@ -37,13 +37,27 @@
 17. [Limitations and FAQ](#17-limitations-and-faq)
 18. [Support and license](#18-support-and-license)
 
+## Before you begin — read this first
+
+This guide assumes you have never installed software from GitHub before. You do not need a GitHub account to download a public stable release. You do not need to learn programming.
+
+**What is a ZIP file?** It is a compressed folder. You must extract it before opening the files inside.
+
+**What is PowerShell?** It is a Windows application where you can paste commands. To open it, press the Windows key, type PowerShell and click Windows PowerShell. Do not choose Run as administrator. When this guide gives you a command, copy it, paste it into the window and press Enter. Run commands in order, one at a time, unless a block is specifically described as a script. If you see a red error, stop and read the troubleshooting section.
+
+**What is a .cmd file?** It is a Windows command file. You can normally double-click it like an application. If Windows hides file extensions, open File Explorer, choose View > Show > File name extensions (Windows 11), or View > File name extensions (Windows 10).
+
+**What is localhost?** The address http://127.0.0.1:3000 opens the journal running on your own computer. It is not a public website. It will not work until the journal is started.
+
+**Already have a journal?** Do not delete it or install over it. Follow the update and backup sections instead.
+
 ## 1. Overview
 
 FK47 Journal is an independent fork of [LuxAlgo Trade Journal](https://github.com/LuxAlgo/trade-journal). It adds a Windows-oriented installation workflow and a native MQL5 Expert Advisor (EA) for read-only MT5 account synchronization while retaining the inherited journal features.
 
 The journal runs on your own computer. Your browser is the interface, not the storage location. The default database is a local SQLite file. No paid journal subscription or hosted journal account is required. Optional external AI or market-data providers may have their own fees and privacy policies.
 
-The supported end-user installation is the CMD source distribution. There is no supported EXE installer or Python bridge.
+You download FK47 Journal as a ZIP file. Inside are three Windows command files that install, start and update the journal. You do not need to write code. There is no separate EXE installer or Python bridge.
 
 ## 2. Features
 
@@ -107,7 +121,7 @@ Official downloads: [Node.js](https://nodejs.org/en/download), [MetaTrader 5](ht
 
 ### 5.1 Install Node.js
 
-Download the Windows LTS installer from [nodejs.org](https://nodejs.org/en/download). Complete installation, then close and reopen PowerShell. Alternatively, if Windows Package Manager is available:
+Download the Windows LTS installer from [nodejs.org](https://nodejs.org/en/download). Click the Windows Installer (.msi) download for your computer (usually x64). Open the downloaded file from Downloads. Click Next, read and accept the license if you agree, keep the default installation location and components, then click Install. Windows may request permission to install Node itself. Click Finish when it completes. Close any old PowerShell windows and open a new one so Windows recognizes Node. Alternatively, if Windows Package Manager is available:
 
 ~~~powershell
 winget install --id OpenJS.NodeJS.LTS -e
@@ -126,10 +140,10 @@ Node must report version 22 or newer. Use npm.cmd rather than npm in PowerShell 
 
 ### 5.2 Download the journal
 
-Open [FK47 Journal Releases](https://github.com/ForeignerK47/fk47-journal/releases). Download both files from the same stable release:
+Open [FK47 Journal Releases](https://github.com/ForeignerK47/fk47-journal/releases) in your browser. Find the latest published stable release, scroll down to Assets and expand it if necessary. Click each of the two filenames below. Wait for both downloads to finish. Do not select GitHub's automatically generated Source code (zip), because it may not contain the installed-version file.
 
-- TradeJournal-CMD.zip
-- TradeJournal-CMD.zip.sha256
+- FK47-Journal.zip
+- FK47-Journal.zip.sha256
 
 If no stable release exists, do not assume a version has been published. Developers and testers may obtain a development artifact from a successful [MT5 validation run](https://github.com/ForeignerK47/fk47-journal/actions/workflows/mt5-validation.yml). GitHub Actions artifacts are outer ZIP containers; extract them first to obtain the inner distribution ZIP and checksum. Development artifacts are not stable releases and may lack version metadata required by the in-app updater.
 
@@ -139,15 +153,15 @@ Open PowerShell. Assuming both release files are in Downloads:
 
 ~~~powershell
 Set-Location "$env:USERPROFILE\Downloads"
-Get-FileHash -LiteralPath ".\TradeJournal-CMD.zip" -Algorithm SHA256
-Get-Content -LiteralPath ".\TradeJournal-CMD.zip.sha256"
+Get-FileHash -LiteralPath ".\FK47-Journal.zip" -Algorithm SHA256
+Get-Content -LiteralPath ".\FK47-Journal.zip.sha256"
 ~~~
 
 Compare all 64 hexadecimal characters, ignoring letter case. For an automatic comparison:
 
 ~~~powershell
-$expected = ((Get-Content ".\TradeJournal-CMD.zip.sha256" -Raw).Trim() -split '\s+')[0]
-$actual = (Get-FileHash ".\TradeJournal-CMD.zip" -Algorithm SHA256).Hash
+$expected = ((Get-Content ".\FK47-Journal.zip.sha256" -Raw).Trim() -split '\s+')[0]
+$actual = (Get-FileHash ".\FK47-Journal.zip" -Algorithm SHA256).Hash
 if ($expected -notmatch '^[a-fA-F0-9]{64}$' -or $actual -ne $expected) { throw "Checksum mismatch. Stop." }
 Write-Host "SHA-256 verified"
 ~~~
@@ -156,12 +170,12 @@ A checksum detects corruption or mismatch against the published checksum; it is 
 
 ### 5.4 Extract into a new folder
 
-Use File Explorer > right-click the ZIP > Extract All, or run:
+Press Windows+E to open File Explorer. Click Downloads on the left. Find FK47-Journal.zip (not the checksum file). Right-click it, choose Extract All, select a new folder such as Downloads\\FK47-Fresh, and click Extract. Open the extracted folder and then the TradingJournal folder. You should see Install-Journal.cmd, Start-Journal.cmd and Update-Journal.cmd. Alternatively, use these PowerShell commands:
 
 ~~~powershell
 $destination = Join-Path $env:USERPROFILE "Downloads\FK47-Fresh"
 if (Test-Path $destination) { throw "Choose a new empty destination." }
-Expand-Archive -LiteralPath ".\TradeJournal-CMD.zip" -DestinationPath $destination
+Expand-Archive -LiteralPath ".\FK47-Journal.zip" -DestinationPath $destination
 Set-Location (Join-Path $destination "TradingJournal")
 Get-ChildItem
 ~~~
@@ -170,13 +184,13 @@ Never extract over a working journal. The internal directory is currently named 
 
 ### 5.5 Install and build
 
-Double-click Install-Journal.cmd in the extracted TradingJournal directory, or run:
+Find Install-Journal.cmd inside the extracted TradingJournal folder and double-click it. A black command window opens. This is normal. You may see many lines of text while dependencies download. Wait until the installation finishes; do not press keys or close the window. If Windows displays a security warning, verify the source and checksum first; do not run an untrusted file. Alternatively, open PowerShell in that folder by clicking the File Explorer address bar, typing powershell and pressing Enter, then run:
 
 ~~~powershell
 .\Install-Journal.cmd
 ~~~
 
-The installer performs dependency installation in copy mode, automated tests, type checking and a local production build. It then starts the journal. Allow it to finish; do not close the window during installation. A successful installation reports:
+The installer downloads the software libraries needed by the journal, checks that the code works, and prepares the application to run on your computer. It then starts the journal. Allow it to finish; do not close the window during installation. A successful installation reports:
 
 ~~~text
 Installation and validation complete.
@@ -198,7 +212,7 @@ Remove-Item Env:JOURNAL_LOCAL_BUILD
 .\Start-Journal.cmd
 ~~~
 
-The CMD launcher is preferred over directly running next start because it configures backups and the update handoff.
+Use Start-Journal.cmd for everyday operation. It also enables automatic backups and allows the update button to work.
 
 ## 6. First launch and daily operation
 
@@ -226,21 +240,21 @@ Start with a demo account. For live or funded accounts, confirm the broker or pr
 
 ### 7.2 Create the connection
 
-Open Accounts in FK47 Journal, locate the MT5 connection panel and create a connection. Enter the actual login, server and currency. Configure the broker timezone or fixed UTC offset as described below. Copy the generated one-time token privately. Each account needs its own connection and token.
+Open the journal in your browser. In the left sidebar click Accounts. Find the MT5 connection panel and use its create connection form. Enter the actual login, server and currency. Configure the broker timezone or fixed UTC offset as described below. Copy the generated one-time token privately. Each account needs its own connection and token.
 
 ### 7.3 Install the EA
 
-In MT5 choose File > Open Data Folder. Open MQL5 > Experts. From your journal installation, copy:
+Open your broker's MT5 desktop application and sign into your demo trading account. In the top-left menu click File, then Open Data Folder. A File Explorer window opens. Double-click MQL5, then Experts. Leave that window open. Open a second File Explorer window and navigate to the journal folder you extracted earlier. From your journal installation, copy:
 
 ~~~text
 bridges\mt5\LuxJournalSync.mq5
 ~~~
 
-into that Experts folder. The legacy EA filename is retained for compatibility.
+into that Experts folder. To copy it, select the file, press Ctrl+C, switch to the Experts folder and press Ctrl+V. Do not move or delete the original file. The legacy EA filename is retained for compatibility.
 
 ### 7.4 Compile
 
-Press F4 in MT5 to open MetaEditor. Open the copied LuxJournalSync.mq5 file and press F7. Require zero compilation errors. Review warnings before proceeding. The source distribution does not include a compiled EX5.
+Switch back to MT5 and press F4 to open MetaEditor. In MetaEditor choose File > Open and select the copied LuxJournalSync.mq5 file in the Experts folder. Press F7 to compile it. Look at the Errors tab at the bottom of MetaEditor. Require zero compilation errors. Review warnings before proceeding. The source distribution does not include a compiled EX5.
 
 Return to MT5 and refresh Expert Advisors in the Navigator if necessary.
 
@@ -256,7 +270,7 @@ Do not enable DLL imports for this EA. No remote journal URL is supported by the
 
 ### 7.6 Attach and configure
 
-Open one chart in the connected MT5 account and attach LuxJournalSync from Navigator > Expert Advisors. The chart symbol and timeframe do not restrict the account history collected. Configure:
+Return to MT5. Open a chart by right-clicking a symbol in Market Watch and selecting Chart Window. Press Ctrl+N to show Navigator if it is hidden. Expand Expert Advisors. If the EA is missing, right-click Expert Advisors and select Refresh. Drag LuxJournalSync onto the chart. In the settings dialog open Inputs and enter the values below. The chart symbol and timeframe do not restrict the account history collected. Configure:
 
 | Input | Value |
 | --- | --- |
@@ -264,13 +278,13 @@ Open one chart in the connected MT5 account and attach LuxJournalSync from Navig
 | SyncToken | Your private token from the journal |
 | SyncSeconds | 5 (default) |
 
-Allow algorithmic trading for the EA and enable the terminal's Algo Trading control as required. The EA is read-only but still runs as an Expert Advisor.
+In the EA dialog, allow algorithmic trading in the Common tab, then click OK. Check the Algo Trading button in the main MT5 toolbar and enable it if required. The EA is read-only but still runs as an Expert Advisor.
 
 ### 7.7 Confirm synchronization
 
-Inspect the Experts tab in MT5 for successful sync messages. Open Accounts in the journal and check last synchronization, balance, equity and open positions. A zero-deal heartbeat is not necessarily an error. Successful logs may be suppressed between full syncs or new deals.
+Press Ctrl+T in MT5 to show the Toolbox, then click Experts. Look for Journal sync OK messages. Open Accounts in the journal and check last synchronization, balance, equity and open positions. A zero-deal heartbeat is not necessarily an error. Successful logs may be suppressed between full syncs or new deals.
 
-The connection indicator is inferred from the last successful heartbeat, not a direct view of the terminal. If it becomes delayed or offline, check both applications.
+The connection indicator uses the time of the last successful message from MT5. It cannot directly see whether your terminal is open. If it becomes delayed or offline, check both applications.
 
 ### 7.8 Multiple accounts and token rotation
 
@@ -333,7 +347,7 @@ For a versioned stable installation launched with Start-Journal.cmd:
 6. The new launcher is requested to start after migration.
 7. Verify the new journal before removing the old installation.
 
-The original installation remains available for recovery. This is a side-by-side update, not an in-place overwrite. Do not run both copies simultaneously. Full live one-click acceptance testing is a release requirement and must not be inferred from passing CI alone.
+The original folder and its database are kept. If the update fails, you can stop the new copy and open Start-Journal.cmd in the old folder. This is a side-by-side update, not an in-place overwrite. Do not run both copies simultaneously. Full live one-click acceptance testing is a release requirement and must not be inferred from passing CI alone.
 
 ### 11.2 Manual CMD update
 
@@ -468,7 +482,7 @@ Use Task Manager to identify the owning process. Close it normally if it is your
 
 The supplied Update-Journal.cmd uses process-scoped RemoteSigned and unblocks its own updater script. Managed enterprise policies can still prevent execution. Do not set execution policy to Unrestricted or Bypass globally. See [Microsoft execution policy documentation](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies).
 
-## 15. Developer setup
+## 15. Developer setup (optional — skip if you only want to trade)
 
 Install [Git](https://git-scm.com/download/win) and Node LTS. Clone the active branch:
 
@@ -497,7 +511,7 @@ Update-Journal.cmd         Manual update entry point
 Update-Journal.ps1         Stable release migration
 ~~~
 
-## 16. Testing and release process
+## 16. Testing and release process (maintainers only)
 
 Run from the repository root:
 
