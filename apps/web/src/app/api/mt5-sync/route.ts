@@ -36,6 +36,9 @@ export const POST = handler(async (request: Request) => {
   requireValue(body && body.login === login && body.server === server && body.currency === account.currency,
     "MT5 account identity or currency mismatch.");
   requireValue(Array.isArray(body.deals) && body.deals.length <= 20000, "Invalid or oversized deal history.");
+  const fresh = db.select().from(accounts).where(eq(accounts.id,accountId)).get();
+  requireValue(fresh && !fresh.archivedAt && fresh.currency === body.currency,"Account changed during sync.");
+  requireValue(body.mode === undefined || body.mode === "snapshot" || body.mode === "incremental","Unknown sync mode.");
   const existing = listExecutions(accountId);
   requireValue(existing.every(r => r.source === "sync" && r.importMetadataJson &&
     JSON.parse(r.importMetadataJson).group?.startsWith("mt5-ea:")), "Use a new account; do not mix imports.");
@@ -86,7 +89,7 @@ export const POST = handler(async (request: Request) => {
       "Previously synced history changed or is missing; reconcile before continuing.");
   }
   return db.transaction(() => {
-    const result = insertExecutions(accountId, rows, "sync", undefined, { preserveFees: true });
+    const result = insertExecutions(accountId, incremental ? rows : rows.filter(r=>!known.has(r.importMetadata!.id)), "sync", undefined, { preserveFees: true });
     requireValue(result.skipped === 0, "Incomplete execution import.");
     if(snapshot) recordMt5Levels(accountId,snapshot,new Date().toISOString());
     db.update(accounts).set({ lastSyncAt: new Date().toISOString(),
