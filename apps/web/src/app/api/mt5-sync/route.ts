@@ -54,8 +54,17 @@ export const POST = handler(async (request: Request) => {
     seeds.set(group,seed);
   }
   // Incremental batches must contain only new tickets; retries fall back to full reconciliation.
-  if (incremental) requireValue(body.deals.every((d: {ticket?:string}) => d && !known.has(d.ticket)), "Retry with full history.");
-  const rows = mapMt5Deals(body.deals, offset, incremental ? [...seeds.values()] : []);
+  const pending = incremental ? body.deals.filter((d: any) => {
+    const old = known.get(d?.ticket);
+    if (!old) return true;
+    const meta = JSON.parse(old.importMetadataJson!);
+    requireValue(d.symbol === old.symbol && d.side === old.side && d.volume === old.quantity &&
+      d.price === old.price && d.fee === old.fee && d.position === meta.group.slice("mt5-ea:".length) &&
+      d.time - offset*60000 === Date.parse(old.executedAt) &&
+      (d.entry === "in" ? undefined : d.profit) === meta.reportedGrossPnl, "Changed overlap: retry full history.");
+    return false;
+  }) : body.deals;
+  const rows = mapMt5Deals(pending, offset, incremental ? [...seeds.values()] : []);
   if (incremental) {
     const latest = existing.reduce((max,e)=>Math.max(max,Date.parse(e.executedAt)),0);
     requireValue(rows.every(e=>Date.parse(e.executedAt)>latest), "Backdated execution: retry with full history.");
