@@ -4,8 +4,8 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
 /** SQLite online backup includes committed WAL transactions. Never copy a live DB file. */
-export async function dailyBackup(sqlite: Database.Database, dir: string, now = new Date()) {
-  const folder = join(dir, "backups");
+export async function dailyBackup(sqlite: Database.Database, dir: string, now = new Date(), backupFolder?: string) {
+  const folder = backupFolder ?? join(dir, "backups");
   mkdirSync(folder, { recursive: true });
   const target = join(folder, "journal-" + now.toISOString().slice(0,10) + ".db");
   if (existsSync(target)) return;
