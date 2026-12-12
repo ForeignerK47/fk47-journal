@@ -30,46 +30,13 @@ try {
  Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/$repo/releases/download/$tag/TradeJournal-CMD.zip" -OutFile $zip
  Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/$repo/releases/download/$tag/TradeJournal-CMD.zip.sha256" -OutFile $checksum
  $line = (Get-Content -LiteralPath $checksum -Raw).Trim()
- if ($line -notmatch '^([a-fA-F0-9]{64})\s+\*?TradeJournal-CMD\.zip
- Expand-Archive (Join-Path $tmp 'source.zip') (Join-Path $tmp 'source')
- $source = Get-ChildItem (Join-Path $tmp 'source') -Directory | Select-Object -First 1
- Move-Item $source.FullName $dest
- Set-Content -LiteralPath (Join-Path $dest 'JOURNAL_VERSION') -Value $tag -Encoding ascii
- $data = Join-Path $root 'apps\web\data'
- if (!(Test-Path (Join-Path $data 'journal.db'))) { throw 'Existing database not found; original installation unchanged.' }
- if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw 'Journal restarted during update; stop it and retry.' }
- if (Test-Path (Join-Path $dest 'apps\web\data')) { throw 'Unexpected data directory in downloaded source.' }
- # Build before taking the final snapshot, using an isolated temporary database.
- $buildData = Join-Path $tmp 'build-data'
- try {
-   $env:JOURNAL_DATA_DIR = $buildData
-   & (Join-Path $dest 'Install-Journal.cmd') --no-start
-   if ($LASTEXITCODE -ne 0) { throw 'Update build failed; original retained.' }
- } finally { Remove-Item Env:JOURNAL_DATA_DIR -ErrorAction SilentlyContinue }
- if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw 'Journal restarted during build; original retained.' }
- $newData = Join-Path $dest 'apps\web\data'
- if (Test-Path $newData) { throw 'Unexpected database created during build.' }
- New-Item -ItemType Directory -Path $newData | Out-Null
- # Run the new helper with the old installation's already installed SQLite module.
- $helper = Join-Path $dest 'apps\web\upgrade-snapshot.cjs'
- $oldNodePath = $env:NODE_PATH
- try {
-   $env:NODE_PATH = Join-Path $root 'apps\web\node_modules'
-   & node $helper (Join-Path $data 'journal.db') (Join-Path $newData 'journal.db') --copy-ancillary
-   if ($LASTEXITCODE -ne 0) { throw 'Database snapshot failed; original installation retained.' }
- } finally { $env:NODE_PATH = $oldNodePath }
- if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw 'Journal restarted during update; original retained.' }
- Write-Host "Original installation retained at $root. New installation: $dest"
- Write-Host 'Migration complete. Start only the new installation using Start-Journal.cmd.'
- if ($StartAfter) { Start-Process -FilePath (Join-Path $dest 'Start-Journal.cmd') -WorkingDirectory $dest }
-} finally { Remove-Item $tmp -Recurse -Force }
-) { throw 'Invalid checksum file.' }
+ if ($line -notmatch '^([a-fA-F0-9]{64})\s+\*?TradeJournal-CMD\.zip$') { throw 'Invalid checksum file.' }
  $expected = $Matches[1]
  if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Release checksum mismatch.' }
  Expand-Archive (Join-Path $tmp 'source.zip') (Join-Path $tmp 'source')
  $source = Get-ChildItem (Join-Path $tmp 'source') -Directory | Select-Object -First 1
  Move-Item $source.FullName $dest
- Set-Content -LiteralPath (Join-Path $dest 'JOURNAL_REVISION') -Value $sha -Encoding ascii
+ if ((Get-Content -LiteralPath (Join-Path $dest 'JOURNAL_VERSION') -Raw).Trim() -cne $tag) { throw 'Package version mismatch.' }
  $data = Join-Path $root 'apps\web\data'
  if (!(Test-Path (Join-Path $data 'journal.db'))) { throw 'Existing database not found; original installation unchanged.' }
  if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw 'Journal restarted during update; stop it and retry.' }
