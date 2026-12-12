@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { authenticateMt5 } from "@/server/mt5-connections";
 import { eq } from "drizzle-orm";
 import type { ImportedExecution } from "@luxalgo/journal-importers";
 import { accounts, db } from "@/db";
@@ -9,18 +9,9 @@ export const runtime = "nodejs";
 
 // Dedicated account binding; never accept a journal account ID from the EA.
 export const POST = handler(async (request: Request) => {
-  const token = process.env.MT5_SYNC_TOKEN ?? "";
-  const supplied = request.headers.get("authorization") ?? "";
-  const expected = Buffer.from("Bearer " + token);
-  const actual = Buffer.from(supplied);
-  if (token.length < 32 || actual.length !== expected.length || !timingSafeEqual(actual, expected))
-    return bad("Unauthorized", 401);
-  const accountId = process.env.MT5_SYNC_ACCOUNT_ID;
-  const login = process.env.MT5_SYNC_LOGIN;
-  const server = process.env.MT5_SYNC_SERVER;
-  const offset = Number(process.env.MT5_SYNC_OFFSET_MINUTES);
-  requireValue(accountId && login && server && Number.isInteger(offset) && Math.abs(offset) <= 840,
-    "Configure MT5 account binding and broker time offset.");
+  const binding = authenticateMt5(request.headers.get("authorization"));
+  if (!binding) return bad("Unauthorized", 401);
+  const { accountId, login, server, offset } = binding;
   const account = db.select().from(accounts).where(eq(accounts.id, accountId)).get();
   requireValue(account && !account.archivedAt && account.kind === "import", "Use a dedicated active import account.");
   const raw = await request.text();
@@ -79,7 +70,7 @@ export const POST = handler(async (request: Request) => {
     requireValue(row && row.symbol === old.symbol && row.side === old.side &&
       row.quantity === old.quantity && row.price === old.price && row.fee === old.fee &&
       row.executedAt === old.executedAt && row.importMetadata!.group === meta.group &&
-      row.importMetadata!.order === meta.order &&
+      
       row.importMetadata!.reportedGrossPnl === meta.reportedGrossPnl,
       "Previously synced history changed or is missing; reconcile before continuing.");
   }
