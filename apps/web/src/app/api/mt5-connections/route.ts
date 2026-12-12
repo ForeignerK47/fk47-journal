@@ -28,11 +28,12 @@ export const POST = handler(async (request: Request) => {
     typeof b.currency === "string" && /^[A-Z]{3}$/.test(b.currency) &&
     Number.isInteger(b.offset) && Math.abs(b.offset) <= 840, "Invalid connection details.");
   requireValue(!mt5Bindings().some(x => x.login === b.login && x.server === b.server), "Account already connected.");
+  if (b.zone) { requireValue(typeof b.zone === "string" && b.zone.length <= 100,"Invalid timezone."); new Intl.DateTimeFormat("en",{timeZone:b.zone}); }
   const accountId = newId();
   const token = db.transaction(() => {
     db.insert(accounts).values({id:accountId,name:b.name.trim(),kind:"import",broker:"MT5 EA",
       currency:b.currency,createdAt:nowIso()}).run();
-    return saveMt5Binding({accountId,login:b.login,server:b.server,offset:b.offset});
+    return saveMt5Binding({accountId,login:b.login,server:b.server,offset:b.offset,zone:b.zone || undefined});
   });
   return ok({accountId,token});
 });
