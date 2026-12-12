@@ -2,6 +2,7 @@
 
 import { Suspense, useState } from "react";
 import { Archive, ArchiveRestore, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Mt5Connections } from "@/components/mt5-connections";
 import { AccountCreateForm } from "@/components/account-create-form";
 import { FilterBar } from "@/components/filter-bar";
 import { Badge } from "@/components/ui/badge";
@@ -88,6 +89,7 @@ function Accounts() {
           </Button>
         }
       />
+      <Mt5Connections onChange={refresh} />
       <Dialog open={creating} onOpenChange={setCreating}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
