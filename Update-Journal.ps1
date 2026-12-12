@@ -49,6 +49,13 @@ try {
    if ($LASTEXITCODE -ne 0) { throw 'Update build failed; original retained.' }
  } finally { Remove-Item Env:JOURNAL_DATA_DIR -ErrorAction SilentlyContinue }
  if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw 'Journal restarted during build; original retained.' }
+ # Preserve an independent, verified pre-update snapshot outside either installation.
+ $backupRoot = Join-Path $env:USERPROFILE 'Downloads\TradingJournalBackups'
+ New-Item -ItemType Directory -Force -Path $backupRoot | Out-Null
+ $preUpdate = Join-Path $backupRoot ("FK47-PreUpdate-" + [guid]::NewGuid().ToString() + ".db")
+ & node (Join-Path $root 'apps\web\upgrade-snapshot.cjs') (Join-Path $data 'journal.db') $preUpdate
+ if ($LASTEXITCODE -ne 0) { throw 'Pre-update backup failed; original installation retained.' }
+ Write-Host "Verified pre-update backup: $preUpdate"
  $newData = Join-Path $dest 'apps\web\data'
  if (Test-Path $newData) { throw 'Unexpected database created during build.' }
  New-Item -ItemType Directory -Path $newData | Out-Null
