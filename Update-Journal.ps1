@@ -40,12 +40,9 @@ try {
  $oldNodePath = $env:NODE_PATH
  try {
    $env:NODE_PATH = Join-Path $root 'apps\web\node_modules'
-   & node $helper (Join-Path $data 'journal.db') (Join-Path $newData 'journal.db')
+   & node $helper (Join-Path $data 'journal.db') (Join-Path $newData 'journal.db') --copy-ancillary
    if ($LASTEXITCODE -ne 0) { throw 'Database snapshot failed; original installation retained.' }
  } finally { $env:NODE_PATH = $oldNodePath }
- Get-ChildItem -LiteralPath $data -Force | Where-Object { $_.Name -notin @('journal.db','journal.db-wal','journal.db-shm','journal.db-journal') } | ForEach-Object {
-   Copy-Item -LiteralPath $_.FullName -Destination $newData -Recurse
- }
  if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw 'Journal restarted during update; original retained.' }
  Write-Host "Original installation retained at $root. New installation: $dest"
  Write-Host 'Migration complete. Start only the new installation using Start-Journal.cmd.'
