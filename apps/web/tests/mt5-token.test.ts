@@ -9,7 +9,7 @@ describe("MT5 connection tokens", () => {
     expect(mt5TokenHash(a)).not.toBe(a);
   });
   it("rejects malformed authorization", () => {
-    for (const h of [null, "", "Bearer short", "Basic " + newMt5Token()])
+    for (const h of [null, "", "Bearer short", "Basic " + newMt5Token(), "Bearer " + newMt5Token() + "\n", "Bearer " + newMt5Token() + " ", "Bearer " + mt5TokenHash(newMt5Token()) + " extra"])
       expect(bearerHash(h)).toBeNull();
   });
 });
