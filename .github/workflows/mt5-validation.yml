@@ -30,6 +30,15 @@ jobs:
           $method = pnpm config get package-import-method
           if ($LASTEXITCODE -ne 0 -or ($method | Out-String).Trim() -ne 'copy') { throw 'Copy configuration missing' }
       - run: pnpm install --frozen-lockfile
+      - name: Parse Windows updater and check launcher syntax
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Get-Location) 'Update-Journal.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count) { $errors | Out-String | Write-Host; throw 'Updater syntax invalid' }
+          node --check Journal-Launcher.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Launcher syntax invalid' }
       - run: pnpm test
       - name: Validate WAL-aware upgrade snapshot
         working-directory: apps/web
