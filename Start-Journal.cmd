@@ -16,5 +16,5 @@ start "" powershell -NoProfile -Command "for($i=0;$i -lt 60;$i++){try{Invoke-Web
 set "JOURNAL_LOCAL_BUILD=1"
 set "JOURNAL_AUTO_BACKUP=1"
 if not defined JOURNAL_BACKUP_DIR set "JOURNAL_BACKUP_DIR=%USERPROFILE%\Downloads\TradingJournalBackups"
-call npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm --filter web start --hostname 127.0.0.1 --port 3000
+node "%~dp0Journal-Launcher.cjs"
 pause
