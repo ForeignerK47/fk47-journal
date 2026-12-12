@@ -31,6 +31,9 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or ($method | Out-String).Trim() -ne 'copy') { throw 'Copy configuration missing' }
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      - name: Validate WAL-aware upgrade snapshot
+        working-directory: apps/web
+        run: node --test upgrade-snapshot.test.cjs
       - run: pnpm typecheck
       - run: pnpm build
         env:
