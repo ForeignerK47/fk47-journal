@@ -1,4 +1,5 @@
 import { authenticateMt5 } from "@/server/mt5-connections";
+import { recordMt5Levels } from "@/server/mt5-levels";
 import { mt5Utc } from "@/server/mt5-time";
 import { eq } from "drizzle-orm";
 import { validateMt5Snapshot } from "@/server/mt5-snapshot";
@@ -42,7 +43,7 @@ export const POST = handler(async (request: Request) => {
   if (body.mode === "snapshot") {
     requireValue(body.deals.length === 0 && body.snapshot !== undefined, "Invalid heartbeat.");
     const snapshot = validateMt5Snapshot(body.snapshot);
-    db.update(accounts).set({snapshotJson:JSON.stringify(snapshot)}).where(eq(accounts.id,accountId)).run();
+    db.transaction(()=>{recordMt5Levels(accountId,snapshot,new Date().toISOString()); db.update(accounts).set({snapshotJson:JSON.stringify(snapshot)}).where(eq(accounts.id,accountId)).run();});
     return ok({heartbeat:true});
   }
   const incremental = body.mode === "incremental";
@@ -87,6 +88,7 @@ export const POST = handler(async (request: Request) => {
   return db.transaction(() => {
     const result = insertExecutions(accountId, rows, "sync", undefined, { preserveFees: true });
     requireValue(result.skipped === 0, "Incomplete execution import.");
+    if(snapshot) recordMt5Levels(accountId,snapshot,new Date().toISOString());
     db.update(accounts).set({ lastSyncAt: new Date().toISOString(),
       ...(snapshot ? {snapshotJson: JSON.stringify(snapshot)} : {}) }).where(eq(accounts.id, accountId)).run();
     return ok(result);
