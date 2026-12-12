@@ -8,7 +8,7 @@ describe("stable updates", () => {
   expect(newerVersion("v1.0.0","v2.0.0-beta")).toBe(false);
  });
  it("requires complete stable assets", () => {
-  const release = { draft:false, prerelease:false, tag_name:"v1.0.0", assets:[{name:"TradeJournal-CMD.zip"},{name:"TradeJournal-CMD.zip.sha256"}] };
+  const release = { draft:false, prerelease:false, tag_name:"v1.0.0", assets:[{name:"FK47-Journal.zip"},{name:"FK47-Journal.zip.sha256"}] };
   expect(stableVersion(release)).toBe("v1.0.0");
   expect(()=>stableVersion({...release,draft:true})).toThrow();
   expect(()=>stableVersion({...release,prerelease:true})).toThrow();
