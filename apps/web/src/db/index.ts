@@ -18,7 +18,7 @@ const createDb = () => {
     const backup = async () => {
       if (running) return;
       running = true;
-      try { await dailyBackup(sqlite, dir); } catch (error) { console.error("Journal backup failed", error); } finally { running = false; }
+      try { await dailyBackup(sqlite, dir, new Date(), process.env.JOURNAL_BACKUP_DIR || undefined); } catch (error) { console.error("Journal backup failed", error); } finally { running = false; }
     };
     void backup();
     setInterval(backup, 60 * 60 * 1000).unref();
