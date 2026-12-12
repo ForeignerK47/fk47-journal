@@ -12,9 +12,11 @@ it("backs up committed WAL data without replacing the daily copy", async () => {
   db.exec("CREATE TABLE sample (value INTEGER); INSERT INTO sample VALUES (42)");
   const day=new Date("2026-01-01T00:00:00Z");
   await dailyBackup(db,dir,day);
-  expect(readdirSync(join(dir,"backups"))).toEqual(["journal-2026-01-01.db"]);
+  expect(readdirSync(join(dir,"backups")).sort()).toEqual(["journal-2026-01-01.db","journal-latest.db"]);
   db.exec("INSERT INTO sample VALUES (99)");
   await dailyBackup(db,dir,day);
+  const latest=new Database(join(dir,"backups","journal-latest.db"),{readonly:true,fileMustExist:true});
+  try {expect(latest.pragma("integrity_check",{simple:true})).toBe("ok");expect(latest.prepare("SELECT value FROM sample").all()).toEqual([{value:42},{value:99}]);} finally {latest.close();}
   const restored=join(dir,"restored.db");
   copyFileSync(join(dir,"backups","journal-2026-01-01.db"),restored);
   const copy=new Database(restored,{readonly:true,fileMustExist:true});
@@ -30,7 +32,7 @@ it("publishes one complete backup during concurrent requests", async () => {
   db.exec("CREATE TABLE sample (value INTEGER); INSERT INTO sample VALUES (42)");
   const day=new Date("2026-01-02T00:00:00Z");
   await Promise.all([dailyBackup(db,dir,day),dailyBackup(db,dir,day)]);
-  expect(readdirSync(join(dir,"backups"))).toEqual(["journal-2026-01-02.db"]);
+  expect(readdirSync(join(dir,"backups")).sort()).toEqual(["journal-2026-01-02.db","journal-latest.db"]);
   const copy=new Database(join(dir,"backups","journal-2026-01-02.db"),{readonly:true});
   try {expect(copy.pragma("integrity_check",{simple:true})).toBe("ok");expect(copy.prepare("SELECT value FROM sample").all()).toEqual([{value:42}]);} finally {copy.close();}
  } finally {db.close();rmSync(dir,{recursive:true,force:true});}
@@ -45,7 +47,7 @@ it("writes a verified backup to an explicitly configured external directory", as
   await dailyBackup(db,dir,new Date("2026-01-03T00:00:00Z"),external);
   expect(readdirSync(external)).toHaveLength(1);
   const folder=join(external,readdirSync(external)[0]!);
-  expect(readdirSync(folder)).toEqual(["journal-2026-01-03.db"]);
+  expect(readdirSync(folder).sort()).toEqual(["journal-2026-01-03.db","journal-latest.db"]);
   const copy=new Database(join(folder,"journal-2026-01-03.db"),{readonly:true});
   try {expect(copy.prepare("SELECT value FROM sample").get()).toEqual({value:42});} finally {copy.close();}
  } finally {db.close();rmSync(dir,{recursive:true,force:true});}
