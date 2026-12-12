@@ -48,10 +48,13 @@ jobs:
           $p = Start-Process $exe -ArgumentList $args -Wait -PassThru
           if ($p.ExitCode -ne 0 -or !(Test-Path "$dir/runtime/node.exe")) { throw 'Install failed' }
           $env:Path = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
-          $p = Start-Process cmd.exe -ArgumentList '/d','/c','Start-Journal.cmd --no-browser' -WorkingDirectory $dir -PassThru
+          $stdout = Join-Path $env:RUNNER_TEMP 'journal-stdout.log'
+          $stderr = Join-Path $env:RUNNER_TEMP 'journal-stderr.log'
+          $p = Start-Process "$env:SystemRoot\System32\cmd.exe" -ArgumentList '/d','/c','Start-Journal.cmd --no-browser' -WorkingDirectory $dir -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
           try {
             $ready = $false
             for ($i=0; $i -lt 60; $i++) {
+              if ($p.HasExited) { throw "Launcher exited: $($p.ExitCode)" }
               try {
                 $response = Invoke-WebRequest http://127.0.0.1:3000/api/accounts -TimeoutSec 2
                 if ($response.StatusCode -eq 200) { $ready = $true; break }
@@ -60,7 +63,9 @@ jobs:
             if (!$ready) { throw 'Bundled server did not start' }
             if (!(Test-Path "$dir/apps/web/data/journal.db")) { throw 'Database missing' }
           } finally {
-            & taskkill.exe /PID $p.Id /T /F
+            if (!$p.HasExited) { & taskkill.exe /PID $p.Id /T /F }
+            Get-Content $stdout -ErrorAction SilentlyContinue
+            Get-Content $stderr -ErrorAction SilentlyContinue
           }
           $retry = Start-Process $exe -ArgumentList $args -Wait -PassThru
           if ($retry.ExitCode -eq 0) { throw 'Existing directory unexpectedly accepted' }
