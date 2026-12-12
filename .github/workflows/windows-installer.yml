@@ -13,14 +13,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Stage tracked source only
+      - name: Build standalone runtime on CI
         shell: pwsh
         run: |
-          git archive --format=zip --output="$env:RUNNER_TEMP/source.zip" HEAD
-          if ($LASTEXITCODE -ne 0) { throw 'git archive failed' }
-          Expand-Archive "$env:RUNNER_TEMP/source.zip" packaging/windows/payload
-          Remove-Item packaging/windows/payload/packaging -Recurse -Force
-          if (Test-Path packaging/windows/payload/apps/web/data) { throw 'Unexpected database directory' }
+          & npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm install --frozen-lockfile --package-import-method=copy
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
+          $env:JOURNAL_DATA_DIR = Join-Path $env:RUNNER_TEMP 'build-data'
+          Remove-Item Env:JOURNAL_LOCAL_BUILD -ErrorAction SilentlyContinue
+          & npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm build
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+      - name: Stage self-contained runtime
+        shell: pwsh
+        run: |
+          node packaging/windows/stage-runtime.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Runtime staging failed' }
       - name: Compile installer
         shell: pwsh
         run: |
@@ -31,28 +37,32 @@ jobs:
           }
           & $iscc packaging/windows/TradeJournal.iss
           if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
-      - name: Test packaged dependency installation and uninstall
+      - name: Test installed runtime and database preservation
         shell: pwsh
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'JournalInstallerTest'
           $exe = Resolve-Path packaging/windows/output/TradeJournal-MT5-Setup.exe
-          $p = Start-Process $exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$dir`"" -Wait -PassThru
-          if ($p.ExitCode -ne 0 -or !(Test-Path "$dir/Start-Journal.cmd")) { throw 'Install failed' }
-          New-Item -ItemType Directory "$dir/apps/web/data" -Force | Out-Null
-          Set-Content "$dir/apps/web/data/preservation-test.txt" 'keep'
-          Push-Location $dir
+          $args = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$dir`"")
+          $p = Start-Process $exe -ArgumentList $args -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or !(Test-Path "$dir/runtime/node.exe")) { throw 'Install failed' }
+          $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+          $p = Start-Process cmd.exe -ArgumentList '/d','/c','Start-Journal.cmd --no-browser' -WorkingDirectory $dir -PassThru
           try {
-            & cmd.exe /d /c 'Install-Journal.cmd --no-start'
-            if ($LASTEXITCODE -ne 0) { throw 'Packaged dependency installation failed' }
-            if (!(Test-Path 'apps/web/.next/BUILD_ID')) { throw 'Missing application build' }
-            if ((Get-Content 'apps/web/data/preservation-test.txt' -Raw).Trim() -ne 'keep') { throw 'Installation changed data marker' }
-            & cmd.exe /d /c 'npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm config get package-import-method'
-            if ($LASTEXITCODE -ne 0) { throw 'Cannot read package import configuration' }
-            $method = & npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm config get package-import-method
-            if ($LASTEXITCODE -ne 0 -or ($method | Out-String).Trim() -ne 'copy') { throw 'Copy configuration missing' }
-          } finally { Pop-Location }
+            $ready = $false
+            for ($i=0; $i -lt 60; $i++) {
+              try {
+                $response = Invoke-WebRequest http://127.0.0.1:3000/api/accounts -TimeoutSec 2
+                if ($response.StatusCode -eq 200) { $ready = $true; break }
+              } catch { Start-Sleep -Seconds 1 }
+            }
+            if (!$ready) { throw 'Bundled server did not start' }
+            if (!(Test-Path "$dir/apps/web/data/journal.db")) { throw 'Database missing' }
+          } finally {
+            & taskkill.exe /PID $p.Id /T /F
+          }
+          $hash = (Get-FileHash "$dir/apps/web/data/journal.db").Hash
           $p = Start-Process "$dir/unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
-          if ($p.ExitCode -ne 0 -or !(Test-Path "$dir/apps/web/data/preservation-test.txt")) { throw 'Uninstall preservation failed' }
+          if ($p.ExitCode -ne 0 -or (Get-FileHash "$dir/apps/web/data/journal.db").Hash -ne $hash) { throw 'Uninstall preservation failed' }
       - name: Generate checksum
         shell: pwsh
         run: |
