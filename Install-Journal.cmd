@@ -16,6 +16,7 @@ call npm exec --yes --package=pnpm@11.0.8 -- pnpm test
 if errorlevel 1 goto fail
 call npm exec --yes --package=pnpm@11.0.8 -- pnpm typecheck
 if errorlevel 1 goto fail
+set "JOURNAL_LOCAL_BUILD=1"
 call npm exec --yes --package=pnpm@11.0.8 -- pnpm build
 if errorlevel 1 goto fail
 echo Installation and validation complete.
