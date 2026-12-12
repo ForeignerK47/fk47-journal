@@ -1,6 +1,6 @@
 import { getSetting, setSetting } from "./settings";
 import { bearerHash, mt5TokenHash, newMt5Token } from "./mt5-token";
-export interface Mt5Binding { accountId: string; login: string; server: string; offset: number; hash: string }
+export interface Mt5Binding { accountId: string; login: string; server: string; offset: number; zone?: string; hash: string }
 const KEY = "mt5ConnectionsV1";
 export const mt5Bindings = (): Mt5Binding[] => JSON.parse(getSetting(KEY) ?? "[]");
 export function authenticateMt5(header: string | null) {
