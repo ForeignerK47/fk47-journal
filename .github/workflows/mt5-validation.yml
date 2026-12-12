@@ -24,6 +24,11 @@ jobs:
       - uses: pnpm/action-setup@v4
         with:
           version: 11.0.8
+      - name: Verify portable dependency configuration
+        shell: pwsh
+        run: |
+          $method = pnpm config get package-import-method
+          if ($LASTEXITCODE -ne 0 -or ($method | Out-String).Trim() -ne 'copy') { throw 'Copy configuration missing' }
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm typecheck
