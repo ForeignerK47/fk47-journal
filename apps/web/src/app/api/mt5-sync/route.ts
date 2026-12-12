@@ -1,9 +1,10 @@
 import { authenticateMt5 } from "@/server/mt5-connections";
 import { eq } from "drizzle-orm";
+import { validateMt5Snapshot } from "@/server/mt5-snapshot";
 import { mapMt5Deals } from "@/server/mt5-deals";
 import { accounts, db } from "@/db";
 import { bad, handler, ok, requireValue } from "@/server/api";
-import { insertExecutions, listExecutions } from "@/server/executions";
+import { executionProblem, insertExecutions, listExecutions } from "@/server/executions";
 
 export const runtime = "nodejs";
 
@@ -14,7 +15,18 @@ export const POST = handler(async (request: Request) => {
   const { accountId, login, server, offset } = binding;
   const account = db.select().from(accounts).where(eq(accounts.id, accountId)).get();
   requireValue(account && !account.archivedAt && account.kind === "import", "Use a dedicated active import account.");
-  const raw = await request.text();
+  const reader = request.body?.getReader();
+  if (!reader) return bad("Missing body");
+  const decoder = new TextDecoder();
+  let raw = "", size = 0;
+  for (;;) {
+    const chunk = await reader.read();
+    if (chunk.done) break;
+    size += chunk.value.byteLength;
+    if (size > 8_000_000) { await reader.cancel(); return bad("History exceeds size limit", 413); }
+    raw += decoder.decode(chunk.value, {stream:true});
+  }
+  raw += decoder.decode();
   requireValue(raw.length <= 8_000_000, "History exceeds size limit.");
   let body;
   try { body = JSON.parse(raw); } catch { return bad("Invalid JSON"); }
@@ -26,6 +38,8 @@ export const POST = handler(async (request: Request) => {
   requireValue(existing.every(r => r.source === "sync" && r.importMetadataJson &&
     JSON.parse(r.importMetadataJson).group?.startsWith("mt5-ea:")), "Use a new account; do not mix imports.");
   const rows = mapMt5Deals(body.deals, offset);
+  for (const row of rows) requireValue(!executionProblem(row, "sync"), "Invalid execution.");
+  const snapshot = body.snapshot === undefined ? undefined : validateMt5Snapshot(body.snapshot);
   // Reject corrections or missing previously synced tickets rather than duplicating them.
   const byId = new Map(rows.map(r => [r.importMetadata!.id, r]));
   for (const old of existing) {
@@ -38,7 +52,11 @@ export const POST = handler(async (request: Request) => {
       row.importMetadata!.reportedGrossPnl === meta.reportedGrossPnl,
       "Previously synced history changed or is missing; reconcile before continuing.");
   }
-  const result = insertExecutions(accountId, rows, "sync", undefined, { preserveFees: true });
-  db.update(accounts).set({ lastSyncAt: new Date().toISOString() }).where(eq(accounts.id, accountId)).run();
-  return ok(result);
+  return db.transaction(() => {
+    const result = insertExecutions(accountId, rows, "sync", undefined, { preserveFees: true });
+    requireValue(result.skipped === 0, "Incomplete execution import.");
+    db.update(accounts).set({ lastSyncAt: new Date().toISOString(),
+      ...(snapshot ? {snapshotJson: JSON.stringify(snapshot)} : {}) }).where(eq(accounts.id, accountId)).run();
+    return ok(result);
+  });
 }, { public: true });
