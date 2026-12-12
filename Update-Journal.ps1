@@ -24,7 +24,16 @@ try {
  if (!(Test-Path (Join-Path $data 'journal.db'))) { throw 'Existing database not found; original installation unchanged.' }
  if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw 'Journal restarted during update; stop it and retry.' }
  if (Test-Path (Join-Path $dest 'apps\web\data')) { throw 'Unexpected data directory in downloaded source.' }
+ # Build before taking the final snapshot, using an isolated temporary database.
+ $buildData = Join-Path $tmp 'build-data'
+ try {
+   $env:JOURNAL_DATA_DIR = $buildData
+   & (Join-Path $dest 'Install-Journal.cmd') --no-start
+   if ($LASTEXITCODE -ne 0) { throw 'Update build failed; original retained.' }
+ } finally { Remove-Item Env:JOURNAL_DATA_DIR -ErrorAction SilentlyContinue }
+ if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw 'Journal restarted during build; original retained.' }
  $newData = Join-Path $dest 'apps\web\data'
+ if (Test-Path $newData) { throw 'Unexpected database created during build.' }
  New-Item -ItemType Directory -Path $newData | Out-Null
  # Run the new helper with the old installation's already installed SQLite module.
  $helper = Join-Path $dest 'apps\web\upgrade-snapshot.cjs'
@@ -39,6 +48,5 @@ try {
  }
  if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw 'Journal restarted during update; original retained.' }
  Write-Host "Original installation retained at $root. New installation: $dest"
- & (Join-Path $dest 'Install-Journal.cmd')
- if ($LASTEXITCODE -ne 0) { throw 'Update installation failed; original folder retained.' }
+ Write-Host 'Migration complete. Start only the new installation using Start-Journal.cmd.'
 } finally { Remove-Item $tmp -Recurse -Force }
