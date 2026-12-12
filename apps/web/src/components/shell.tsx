@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 function FK47Mark({ className }: { className?: string }) { return <img src="/fk47.svg" alt="" className={className} />; }
+import { JournalUpdate } from "./journal-update";
 import { PrivacyToggle } from "./privacy";
 import { ThemeToggle } from "./theme";
 import { PageTransition } from "./page-transition";
@@ -190,6 +191,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           GitHub
         </a>
       </div>
+      <JournalUpdate />
       <div>Not investment advice.</div>
     </div>
   );
