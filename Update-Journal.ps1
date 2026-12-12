@@ -1,12 +1,15 @@
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw 'Close the journal server first.' }
+if (Get-ChildItem -LiteralPath $root -Force -File | Where-Object { $_.Name -like '.env*' -and $_.Name -ne '.env.example' }) { throw 'Custom environment files: manual migration required.' }
+if (Get-ChildItem -LiteralPath (Join-Path $root 'apps\web') -Force -File | Where-Object { $_.Name -like '.env*' -and $_.Name -ne '.env.example' }) { throw 'Custom environment files: manual migration required.' }
 if ($env:JOURNAL_DATA_DIR) { throw 'Custom data directory: use a manual backup and update.' }
 $repo = 'ForeignerK47/trade-journal'
 $headers = @{ 'User-Agent' = 'LuxJournalUpdater' }
 $runs = Invoke-RestMethod -Headers $headers -Uri "https://api.github.com/repos/$repo/actions/workflows/mt5-validation.yml/runs?branch=feature%2Fmt5-auto-sync&status=success&per_page=1"
 $run = $runs.workflow_runs | Select-Object -First 1
 if (!$run -or $run.head_sha -notmatch '^[a-f0-9]{40}$') { throw 'No validated revision found.' }
+if ($run.head_branch -ne 'feature/mt5-auto-sync' -or $run.conclusion -ne 'success' -or $run.head_repository.full_name -ne $repo) { throw 'Unexpected validation source.' }
 $sha = $run.head_sha
 $dest = Join-Path (Split-Path $root -Parent) ("TradingJournal-" + $sha.Substring(0,12))
 if (Test-Path $dest) { throw "Update folder already exists: $dest" }
@@ -19,7 +22,16 @@ try {
  Move-Item $source.FullName $dest
  $data = Join-Path $root 'apps\web\data'
  if (!(Test-Path (Join-Path $data 'journal.db'))) { throw 'Existing database not found; original installation unchanged.' }
- Copy-Item $data (Join-Path $dest 'apps\web\data') -Recurse
+ if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw 'Journal restarted during update; stop it and retry.' }
+ if (Test-Path (Join-Path $dest 'apps\web\data')) { throw 'Unexpected data directory in downloaded source.' }
+ $lock = [IO.File]::Open((Join-Path $data 'journal.db'), 'Open', 'Read', 'Read')
+ try {
+   if (Test-Path (Join-Path $data 'journal.db-wal')) { throw 'SQLite WAL remains; close all journal processes before updating.' }
+   Copy-Item -LiteralPath $data -Destination (Join-Path $dest 'apps\web\data') -Recurse
+   $originalHash = (Get-FileHash -LiteralPath (Join-Path $data 'journal.db')).Hash
+   $copyHash = (Get-FileHash -LiteralPath (Join-Path $dest 'apps\web\data\journal.db')).Hash
+   if ($originalHash -ne $copyHash) { throw 'Database copy verification failed.' }
+ } finally { $lock.Dispose() }
  Write-Host "Original installation retained at $root. New installation: $dest"
  & (Join-Path $dest 'Install-Journal.cmd')
  if ($LASTEXITCODE -ne 0) { throw 'Update installation failed; original folder retained.' }
