@@ -43,8 +43,28 @@ it("writes a verified backup to an explicitly configured external directory", as
   db.exec("CREATE TABLE sample(value INTEGER); INSERT INTO sample VALUES(42)");
   const external=join(dir,"external");
   await dailyBackup(db,dir,new Date("2026-01-03T00:00:00Z"),external);
-  expect(readdirSync(external)).toEqual(["journal-2026-01-03.db"]);
-  const copy=new Database(join(external,"journal-2026-01-03.db"),{readonly:true});
+  expect(readdirSync(external)).toHaveLength(1);
+  const folder=join(external,readdirSync(external)[0]!);
+  expect(readdirSync(folder)).toEqual(["journal-2026-01-03.db"]);
+  const copy=new Database(join(folder,"journal-2026-01-03.db"),{readonly:true});
   try {expect(copy.prepare("SELECT value FROM sample").get()).toEqual({value:42});} finally {copy.close();}
  } finally {db.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+it("isolates two installations sharing an external backup root", async () => {
+ const dir=mkdtempSync(join(tmpdir(),"journal-collision-"));
+ const a=join(dir,"a"), b=join(dir,"b"), external=join(dir,"external");
+ const {mkdirSync}=await import("node:fs"); mkdirSync(a); mkdirSync(b);
+ const first=new Database(join(a,"journal.db")), second=new Database(join(b,"journal.db"));
+ try {
+  first.exec("CREATE TABLE sample(value INTEGER); INSERT INTO sample VALUES(1)");
+  second.exec("CREATE TABLE sample(value INTEGER); INSERT INTO sample VALUES(2)");
+  const day=new Date("2026-01-04T00:00:00Z");
+  await Promise.all([dailyBackup(first,a,day,external),dailyBackup(second,b,day,external)]);
+  const values=readdirSync(external).map(folder=>{
+   const copy=new Database(join(external,folder,"journal-2026-01-04.db"),{readonly:true});
+   try {return copy.prepare("SELECT value FROM sample").pluck().get();} finally {copy.close();}
+  });
+  expect(values.sort()).toEqual([1,2]);
+ } finally {first.close();second.close();rmSync(dir,{recursive:true,force:true});}
 });
