@@ -10,7 +10,8 @@ export const GET = handler(() => ok({ connections: mt5Bindings().flatMap(({hash,
 }) }));
 export const POST = handler(async (request: Request) => {
   // Browser-only management: prevent cross-origin form submissions.
-  requireValue(request.headers.get("origin") === new URL(request.url).origin &&
+  requireValue((request.headers.get("origin") === new URL(request.url).origin ||
+    (request.headers.get("origin") === "http://127.0.0.1:3000" && request.headers.get("host") === "127.0.0.1:3000" && request.headers.get("sec-fetch-site") === "same-origin")) &&
     request.headers.get("content-type")?.startsWith("application/json"), "Same-origin JSON required.");
   const b = await request.json();
   if (b.action === "revoke") {
