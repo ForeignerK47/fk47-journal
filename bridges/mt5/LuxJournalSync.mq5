@@ -26,20 +26,28 @@ void OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &
 void OnTimer()
 {
  static datetime last=0;
+ static long watermark=0;
+ static bool forceFull=true;
 
  if(!TerminalInfoInteger(TERMINAL_CONNECTED))return;
- bool full=dirty || TimeLocal()-last>=60;
- if(full && !HistorySelect(0,TimeCurrent()+86400)){Print("HistorySelect failed");return;}
+ bool full=forceFull || TimeLocal()-last>=3600;
+ bool delta=!full && dirty;
+ long nextWatermark=watermark;
+ if((full || delta) && !HistorySelect(full ? 0 : (datetime)(watermark/1000),TimeCurrent()+86400)){Print("HistorySelect failed");return;}
  string login=IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN));
  string body="{\"login\":"+Q(login)+",\"server\":"+Q(AccountInfoString(ACCOUNT_SERVER))+",\"currency\":"+Q(AccountInfoString(ACCOUNT_CURRENCY))+",\"deals\":[";
- if(!full) StringReplace(body,"\"deals\":[","\"mode\":\"snapshot\",\"deals\":[");
+ if(delta) StringReplace(body,"\"deals\":[","\"mode\":\"incremental\",\"deals\":[");
+ else if(!full) StringReplace(body,"\"deals\":[","\"mode\":\"snapshot\",\"deals\":[");
  int count=0;
- for(int i=0;full && i<HistoryDealsTotal();i++)
+ for(int i=0;(full || delta) && i<HistoryDealsTotal();i++)
  {
   ulong t=HistoryDealGetTicket(i);
   if(t==0){Print("Cannot read deal");return;}
   long type=HistoryDealGetInteger(t,DEAL_TYPE);
   if(type!=DEAL_TYPE_BUY && type!=DEAL_TYPE_SELL)continue;
+  long stamp=HistoryDealGetInteger(t,DEAL_TIME_MSC);
+  if(delta && stamp<watermark)continue;
+  if(stamp>nextWatermark)nextWatermark=stamp;
   long entry=HistoryDealGetInteger(t,DEAL_ENTRY);
   string effect="";
   if(entry==DEAL_ENTRY_IN)effect="in";
@@ -85,6 +93,6 @@ void OnTimer()
  ArrayResize(data,n-1);
  ResetLastError();
  int status=WebRequest("POST",JournalUrl,"Content-Type: application/json\r\nAuthorization: Bearer "+SyncToken+"\r\n",5000,data,response,headers);
- if(status==200){if(full){dirty=false;last=TimeLocal();}Print("Journal sync OK: ",count," deals");}
- else {dirty=true;Print("Journal sync failed: HTTP ",status," MT5 error ",GetLastError()," ",CharArrayToString(response,0,WHOLE_ARRAY,CP_UTF8));}
+ if(status==200){if(full || delta){dirty=false;watermark=nextWatermark;}if(full){forceFull=false;last=TimeLocal();}Print("Journal sync OK: ",count," deals");}
+ else {dirty=true;forceFull=true;Print("Journal sync failed: HTTP ",status," MT5 error ",GetLastError()," ",CharArrayToString(response,0,WHOLE_ARRAY,CP_UTF8));}
 }
