@@ -11,7 +11,7 @@ permissions:
   actions: read
 jobs:
   package:
-    if: github.ref == 'refs/heads/feature/mt5-auto-sync' && github.repository == 'ForeignerK47/trade-journal'
+    if: github.ref == 'refs/heads/feature/mt5-auto-sync' && github.repository == 'ForeignerK47/fk47-journal'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
