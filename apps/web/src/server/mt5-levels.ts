@@ -11,5 +11,5 @@ export function recordMt5Levels(id:string,snapshot:ReturnType<typeof validateMt5
  const previous=new Map(state.current.map(p=>[p.id,p]));
  const current=snapshot.positions.map(p=>({id:p.id,symbol:p.symbol,sl:p.sl,tp:p.tp,observedAt}));
  const changes=current.filter(p=>{const old=previous.get(p.id);return !old || old.sl!==p.sl || old.tp!==p.tp;});
- setSetting(key(id),JSON.stringify({current,history:[...state.history,...changes]}));
+ if(changes.length || current.length!==state.current.length || current.some(p=>!previous.has(p.id))) setSetting(key(id),JSON.stringify({current,history:[...state.history,...changes]}));
 }
