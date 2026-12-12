@@ -7,7 +7,20 @@ const target = path.join(__dirname, "payload");
 if (fs.existsSync(target)) throw new Error("Payload already exists");
 // Copy only ordinary files, resolving junctions explicitly rather than preserving them.
 function copyTree(src, dst, ancestors = new Set()) {
-  const real = fs.realpathSync(src);
+  let real;
+  try {
+    real = fs.realpathSync(src);
+  } catch (error) {
+    // Next standalone can contain inaccessible Windows junctions. Resolve
+    // the corresponding dependency from the original build tree instead.
+    const relative = path.relative(source, src);
+    if (relative.startsWith("..") || path.isAbsolute(relative) ||
+        !relative.split(path.sep).includes("node_modules")) throw error;
+    const original = path.join(root, relative);
+    console.log("Recovering traced dependency:", relative);
+    real = fs.realpathSync(original);
+    if (!real.startsWith(root + path.sep)) throw new Error("Dependency outside build tree: " + real);
+  }
   const stat = fs.statSync(real);
   if (!stat.isDirectory()) {
     if (!stat.isFile()) throw new Error("Unsupported runtime entry: " + src);
