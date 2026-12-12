@@ -32,8 +32,8 @@
 12. [Backups and restoration](#12-backups-and-restoration)
 13. [Moving or uninstalling](#13-moving-or-uninstalling)
 14. [Troubleshooting](#14-troubleshooting)
-15. [Developer setup](#15-developer-setup)
-16. [Testing and release process](#16-testing-and-release-process)
+15. [Developer setup](#15-developer-setup-optional--skip-if-you-only-want-to-trade)
+16. [Testing and release process](#16-testing-and-release-process-maintainers-only)
 17. [Limitations and FAQ](#17-limitations-and-faq)
 18. [Support and license](#18-support-and-license)
 
@@ -170,7 +170,7 @@ A checksum detects corruption or mismatch against the published checksum; it is 
 
 ### 5.4 Extract into a new folder
 
-Press Windows+E to open File Explorer. Click Downloads on the left. Find FK47-Journal.zip (not the checksum file). Right-click it, choose Extract All, select a new folder such as Downloads\\FK47-Fresh, and click Extract. Open the extracted folder and then the TradingJournal folder. You should see Install-Journal.cmd, Start-Journal.cmd and Update-Journal.cmd. Alternatively, use these PowerShell commands:
+Press Windows+E to open File Explorer. Click Downloads on the left. Find FK47-Journal.zip (not the checksum file). Right-click it, choose Extract All, select a new folder such as Downloads\FK47-Fresh, and click Extract. Open the extracted folder and then the TradingJournal folder. You should see Install-Journal.cmd, Start-Journal.cmd and Update-Journal.cmd. Alternatively, use these PowerShell commands:
 
 ~~~powershell
 $destination = Join-Path $env:USERPROFILE "Downloads\FK47-Fresh"
