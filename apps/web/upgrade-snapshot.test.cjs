@@ -27,3 +27,19 @@ test("upgrade preserves committed WAL, accounts, settings and trades; refuses ov
   assert.equal(fs.existsSync(path.join(dir,"busy.db")),false);
  } finally { db.close(); fs.rmSync(dir,{recursive:true,force:true}); }
 });
+
+test("migration copies ancillary files without copying live SQLite sidecars", async () => {
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),"journal-migrate-"));
+ const a=path.join(root,"old"), b=path.join(root,"new"); fs.mkdirSync(a); fs.mkdirSync(b);
+ const source=path.join(a,"journal.db"), target=path.join(b,"journal.db");
+ const db=new Database(source);
+ try {
+  db.pragma("journal_mode = WAL"); db.exec("CREATE TABLE sample(id INTEGER); INSERT INTO sample VALUES(1)");
+  fs.mkdirSync(path.join(a,"attachments")); fs.writeFileSync(path.join(a,"attachments","sample.txt"),"sample");
+  await snapshot(source,target,true);
+  assert.equal(fs.readFileSync(path.join(b,"attachments","sample.txt"),"utf8"),"sample");
+  assert.equal(fs.existsSync(target+"-wal"),false);
+  assert.equal(fs.existsSync(target+"-shm"),false);
+  assert.equal(fs.existsSync(source+"-wal"),true);
+ } finally {db.close();fs.rmSync(root,{recursive:true,force:true});}
+});
