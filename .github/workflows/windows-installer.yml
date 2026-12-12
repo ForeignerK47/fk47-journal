@@ -45,7 +45,7 @@ jobs:
           $args = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$dir`"")
           $p = Start-Process $exe -ArgumentList $args -Wait -PassThru
           if ($p.ExitCode -ne 0 -or !(Test-Path "$dir/runtime/node.exe")) { throw 'Install failed' }
-          $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+          $env:Path = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
           $p = Start-Process cmd.exe -ArgumentList '/d','/c','Start-Journal.cmd --no-browser' -WorkingDirectory $dir -PassThru
           try {
             $ready = $false
@@ -60,6 +60,8 @@ jobs:
           } finally {
             & taskkill.exe /PID $p.Id /T /F
           }
+          $retry = Start-Process $exe -ArgumentList $args -Wait -PassThru
+          if ($retry.ExitCode -eq 0) { throw 'Existing directory unexpectedly accepted' }
           $hash = (Get-FileHash "$dir/apps/web/data/journal.db").Hash
           $p = Start-Process "$dir/unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
           if ($p.ExitCode -ne 0 -or (Get-FileHash "$dir/apps/web/data/journal.db").Hash -ne $hash) { throw 'Uninstall preservation failed' }
