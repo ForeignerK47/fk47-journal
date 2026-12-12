@@ -1,4 +1,5 @@
 import { authenticateMt5 } from "@/server/mt5-connections";
+import { mt5Utc } from "@/server/mt5-time";
 import { eq } from "drizzle-orm";
 import { validateMt5Snapshot } from "@/server/mt5-snapshot";
 import { mapMt5Deals } from "@/server/mt5-deals";
@@ -12,7 +13,7 @@ export const runtime = "nodejs";
 export const POST = handler(async (request: Request) => {
   const binding = authenticateMt5(request.headers.get("authorization"));
   if (!binding) return bad("Unauthorized", 401);
-  const { accountId, login, server, offset } = binding;
+  const { accountId, login, server, offset, zone } = binding;
   const account = db.select().from(accounts).where(eq(accounts.id, accountId)).get();
   requireValue(account && !account.archivedAt && account.kind === "import", "Use a dedicated active import account.");
   const reader = request.body?.getReader();
@@ -60,11 +61,11 @@ export const POST = handler(async (request: Request) => {
     const meta = JSON.parse(old.importMetadataJson!);
     requireValue(d.symbol === old.symbol && d.side === old.side && d.volume === old.quantity &&
       d.price === old.price && d.fee === old.fee && d.position === meta.group.slice("mt5-ea:".length) &&
-      d.time - offset*60000 === Date.parse(old.executedAt) &&
+      mt5Utc(d.time, offset, zone) === Date.parse(old.executedAt) &&
       (d.entry === "in" ? undefined : d.profit) === meta.reportedGrossPnl, "Changed overlap: retry full history.");
     return false;
   }) : body.deals;
-  const rows = mapMt5Deals(pending, offset, incremental ? [...seeds.values()] : []);
+  const rows = mapMt5Deals(pending, offset, incremental ? [...seeds.values()] : [], zone);
   if (incremental) {
     const latest = existing.reduce((max,e)=>Math.max(max,Date.parse(e.executedAt)),0);
     requireValue(rows.every(e=>Date.parse(e.executedAt)>latest), "Backdated execution: retry with full history.");
