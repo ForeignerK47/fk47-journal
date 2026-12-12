@@ -1,10 +1,11 @@
 import type { ImportedExecution } from "@luxalgo/journal-importers";
 import { requireValue } from "./api";
-export function mapMt5Deals(input: unknown[], offset: number): ImportedExecution[] {
+export function mapMt5Deals(input: unknown[], offset: number, seed: {group:string;symbol:string;quantity:number}[] = []): ImportedExecution[] {
   const rows: ImportedExecution[] = [];
   const ids = new Set<string>();
   const symbols = new Map<string,string>();
-  const balances = new Map<string, number>();
+  const balances = new Map(seed.map(s => [s.group,s.quantity]));
+  for (const s of seed) symbols.set(s.group,s.symbol);
   const deals = [...input] as Record<string, unknown>[];
   for (const d of deals) {
     requireValue(d && typeof d.ticket === "string" && /^\d{1,20}$/.test(d.ticket) &&
