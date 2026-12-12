@@ -1,9 +1,10 @@
-; Per-user source installer. Generated databases and dependencies are not uninstall entries.
+; Per-user prebuilt installer. Generated databases are not uninstall entries.
 #define JournalVersion "1.0.0"
 [Setup]
 AppId=ForeignerK47.TradeJournal
 AppName=Trade Journal MT5
 AppVersion={#JournalVersion}
+ArchitecturesAllowed=x64compatible
 AppPublisher=ForeignerK47 (based on LuxAlgo Trade Journal)
 DefaultDirName={localappdata}\Programs\TradeJournalMT5
 DefaultGroupName=Trade Journal MT5
@@ -21,10 +22,9 @@ Name: desktopicon; Description: "Create a desktop shortcut"; Flags: unchecked
 Source: "payload\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
 Name: "{group}\Trade Journal MT5"; Filename: "{app}\Start-Journal.cmd"; WorkingDir: "{app}"
-Name: "{group}\Install or repair dependencies"; Filename: "{app}\Install-Journal.cmd"; WorkingDir: "{app}"
 Name: "{userdesktop}\Trade Journal MT5"; Filename: "{app}\Start-Journal.cmd"; WorkingDir: "{app}"; Tasks: desktopicon
 [Run]
-Filename: "{cmd}"; Parameters: "/c ""{app}\Install-Journal.cmd"""; WorkingDir: "{app}"; Description: "Install dependencies, validate and start journal"; Flags: postinstall skipifsilent nowait
+Filename: "{cmd}"; Parameters: "/c ""{app}\Start-Journal.cmd"""; WorkingDir: "{app}"; Description: "Start journal"; Flags: postinstall skipifsilent nowait
 [Code]
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
