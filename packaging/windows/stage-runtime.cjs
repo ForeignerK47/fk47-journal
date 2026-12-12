@@ -12,6 +12,7 @@ const publicDir = path.join(root, "apps/web/public");
 if (fs.existsSync(publicDir)) fs.cpSync(publicDir, path.join(app, "public"), { recursive: true });
 fs.mkdirSync(path.join(target, "runtime"));
 fs.copyFileSync(process.execPath, path.join(target, "runtime/node.exe"));
+fs.copyFileSync(path.join(path.dirname(process.execPath), "LICENSE"), path.join(target, "runtime/LICENSE"));
 fs.copyFileSync(path.join(__dirname, "Start-Prebuilt.cmd"), path.join(target, "Start-Journal.cmd"));
 fs.cpSync(path.join(root, "bridges/mt5"), path.join(target, "bridges/mt5"), { recursive: true });
 for (const name of ["LICENSE", "TRADEMARKS.md"]) fs.copyFileSync(path.join(root, name), path.join(target, name));
