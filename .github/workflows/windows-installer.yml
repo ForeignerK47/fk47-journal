@@ -10,6 +10,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - name: Stage tracked source only
         shell: pwsh
         run: |
@@ -28,7 +31,7 @@ jobs:
           }
           & $iscc packaging/windows/TradeJournal.iss
           if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
-      - name: Smoke test install and uninstall
+      - name: Test packaged dependency installation and uninstall
         shell: pwsh
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'JournalInstallerTest'
@@ -37,6 +40,17 @@ jobs:
           if ($p.ExitCode -ne 0 -or !(Test-Path "$dir/Start-Journal.cmd")) { throw 'Install failed' }
           New-Item -ItemType Directory "$dir/apps/web/data" -Force | Out-Null
           Set-Content "$dir/apps/web/data/preservation-test.txt" 'keep'
+          Push-Location $dir
+          try {
+            & cmd.exe /d /c 'Install-Journal.cmd --no-start'
+            if ($LASTEXITCODE -ne 0) { throw 'Packaged dependency installation failed' }
+            if (!(Test-Path 'apps/web/.next/BUILD_ID')) { throw 'Missing application build' }
+            if ((Get-Content 'apps/web/data/preservation-test.txt' -Raw).Trim() -ne 'keep') { throw 'Installation changed data marker' }
+            & cmd.exe /d /c 'npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm config get package-import-method'
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot read package import configuration' }
+            $method = & npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm config get package-import-method
+            if ($LASTEXITCODE -ne 0 -or ($method | Out-String).Trim() -ne 'copy') { throw 'Copy configuration missing' }
+          } finally { Pop-Location }
           $p = Start-Process "$dir/unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
           if ($p.ExitCode -ne 0 -or !(Test-Path "$dir/apps/web/data/preservation-test.txt")) { throw 'Uninstall preservation failed' }
       - name: Generate checksum
