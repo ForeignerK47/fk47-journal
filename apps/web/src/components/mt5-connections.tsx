@@ -21,7 +21,7 @@ export function Mt5Connections({onChange}:{onChange:()=>void}) {
  }
  return <section className="m-4 space-y-3 rounded-lg border p-4">
   <h2 className="font-semibold">MetaTrader 5 automatic sync</h2>
-  <p className="text-sm text-muted-foreground">Create a dedicated account, then paste its token into LuxJournalSync EA. Confirm your broker server time offset before connecting.</p>
+  <p className="text-sm text-muted-foreground">Create a dedicated account, then paste its token into the FK47 Journal MT5 EA (LuxJournalSync.mq5). Confirm your broker server time offset before connecting.</p>
   <form className="grid gap-2 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();void act({...form,action:"create",offset:Number(form.offset)});}}>
    {(["name","login","server","currency","offset","zone"] as const).map(key=><label key={key} className="text-sm">
     {{name:"Account name",login:"MT5 account number",server:"MT5 server",currency:"Account currency",offset:"Broker UTC offset (minutes)",zone:"Broker IANA timezone (optional)"}[key]}
