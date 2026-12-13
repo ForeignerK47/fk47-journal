@@ -14,7 +14,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
 </div>
 
-> **Release status:** Stable v1.0.1 is published. The Windows v1.0.0 → v1.0.1 one-click upgrade was locally verified with existing trades, MT5 reconnection, backup restoration and restart persistence. This is not a guarantee for every installation or broker. Test on a demo account before relying on MT5 synchronization on a live or funded account.
+> **The Journal Lab v1.0.2** · [Download the Windows CMD package and SHA-256 checksum](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.0.2). Back up your journal before upgrading. Verify MT5 synchronization on a demo account before relying on it for a live or funded account.
 
 ## Contents
 
@@ -61,24 +61,24 @@ You download The Journal Lab as a ZIP file. Inside are three Windows command fil
 
 ## 2. Features
 
-| Area | Function |
-| --- | --- |
-| Dashboard | Review trading performance and account-level statistics |
-| Trades | Inspect individual trades, execution details and journal annotations |
-| Reports | Analyze trading performance and patterns |
-| Calendar | Review trading activity by date |
-| Journal | Maintain daily trading reviews |
-| Notebook | Keep trading notes |
-| Playbooks | Organize trading setups and review adherence |
-| Missed trades | Record opportunities not taken |
-| Progress | Review development over time |
-| Prop firms | Track funded-account information |
-| Accounts | Separate trading accounts and monitor MT5 connection status |
-| Import | Manual and supported file-based imports |
-| Settings | Configure optional integrations and preferences |
-| MT5 EA | Synchronize buy/sell deals, balance, equity and open positions |
-| Backups | Automatic daily and hourly SQLite snapshots |
-| Updates | Stable-release checking and side-by-side migration |
+| Area          | Function                                                             |
+| ------------- | -------------------------------------------------------------------- |
+| Dashboard     | Review trading performance and account-level statistics              |
+| Trades        | Inspect individual trades, execution details and journal annotations |
+| Reports       | Analyze trading performance and patterns                             |
+| Calendar      | Review trading activity by date                                      |
+| Journal       | Maintain daily trading reviews                                       |
+| Notebook      | Keep trading notes                                                   |
+| Playbooks     | Organize trading setups and review adherence                         |
+| Missed trades | Record opportunities not taken                                       |
+| Progress      | Review development over time                                         |
+| Prop firms    | Track funded-account information                                     |
+| Accounts      | Separate trading accounts and monitor MT5 connection status          |
+| Import        | Manual and supported file-based imports                              |
+| Settings      | Configure optional integrations and preferences                      |
+| MT5 EA        | Synchronize buy/sell deals, balance, equity and open positions       |
+| Backups       | Automatic daily and hourly SQLite snapshots                          |
+| Updates       | Stable-release checking and side-by-side migration                   |
 
 MT5 is the custom automatic synchronization integration of this fork. Other inherited integrations are not independently certified by The Journal Lab.
 
@@ -95,23 +95,22 @@ MetaTrader 5 desktop
                           └── Daily and hourly backup snapshots
 ```
 
-
 The EA sends account-bound data using a token. The server validates incoming deals, maps them into executions and reconstructs trades. MT5 deal identifiers are used to avoid duplicate imports. The EA attempts incremental synchronization after trade activity, sends account snapshots on its timer and performs a full history reconciliation approximately hourly.
 
 Both the MT5 terminal and journal server must be running for live synchronization. The EA does not place, modify or close orders. The journal is not an execution platform or risk enforcement system.
 
 ## 4. System requirements
 
-| Requirement | Recommendation |
-| --- | --- |
-| Operating system | Windows 10 or 11 |
-| Node.js | LTS, version 22 or newer; Node 24 is used in CI |
-| Package manager | pnpm 11.0.8, invoked automatically through npm |
-| Browser | Current Edge, Chrome, Firefox or equivalent |
-| Trading terminal | MetaTrader 5 desktop for Windows |
-| Network | Internet for dependencies, GitHub updates and broker connectivity |
-| Storage | Sufficient space for source, dependencies, builds, data and backups |
-| Permissions | Writable local user folder; normal journal operation does not require elevation |
+| Requirement      | Recommendation                                                                  |
+| ---------------- | ------------------------------------------------------------------------------- |
+| Operating system | Windows 10 or 11                                                                |
+| Node.js          | LTS, version 22 or newer; Node 24 is used in CI                                 |
+| Package manager  | pnpm 11.0.8, invoked automatically through npm                                  |
+| Browser          | Current Edge, Chrome, Firefox or equivalent                                     |
+| Trading terminal | MetaTrader 5 desktop for Windows                                                |
+| Network          | Internet for dependencies, GitHub updates and broker connectivity               |
+| Storage          | Sufficient space for source, dependencies, builds, data and backups             |
+| Permissions      | Writable local user folder; normal journal operation does not require elevation |
 
 Developer Mode, Python, Docker and global pnpm installation are not required for the normal Windows CMD workflow. Git is optional unless cloning or developing the project.
 
@@ -123,18 +122,18 @@ Official downloads: [Node.js](https://nodejs.org/en/download), [MetaTrader 5](ht
 
 Download the Windows LTS installer from [nodejs.org](https://nodejs.org/en/download). Click the Windows Installer (.msi) download for your computer (usually x64). Open the downloaded file from Downloads. Click Next, read and accept the license if you agree, keep the default installation location and components, then click Install. Windows may request permission to install Node itself. Click Finish when it completes. Close any old PowerShell windows and open a new one so Windows recognizes Node. Alternatively, if Windows Package Manager is available:
 
-~~~powershell
+```powershell
 winget install --id OpenJS.NodeJS.LTS -e
-~~~
+```
 
 Verify the installation:
 
-~~~powershell
+```powershell
 node --version
 npm.cmd --version
 where.exe node
 where.exe npm.cmd
-~~~
+```
 
 Node must report version 22 or newer. Use npm.cmd rather than npm in PowerShell to avoid npm.ps1 execution-policy errors.
 
@@ -151,34 +150,43 @@ If no stable release exists, do not assume a version has been published. Develop
 
 Open PowerShell. Assuming both release files are in Downloads:
 
-~~~powershell
+```powershell
 Set-Location "$env:USERPROFILE\Downloads"
 Get-FileHash -LiteralPath ".\The-Journal-Lab.zip" -Algorithm SHA256
 Get-Content -LiteralPath ".\The-Journal-Lab.zip.sha256"
-~~~
+```
 
 Compare all 64 hexadecimal characters, ignoring letter case. For an automatic comparison:
 
-~~~powershell
+```powershell
 $expected = ((Get-Content ".\The-Journal-Lab.zip.sha256" -Raw).Trim() -split '\s+')[0]
 $actual = (Get-FileHash ".\The-Journal-Lab.zip" -Algorithm SHA256).Hash
 if ($expected -notmatch '^[a-fA-F0-9]{64}$' -or $actual -ne $expected) { throw "Checksum mismatch. Stop." }
 Write-Host "SHA-256 verified"
-~~~
+```
 
 A checksum detects corruption or mismatch against the published checksum; it is not a digital publisher signature. Only download from the intended repository.
+
+#### If Windows warns about unsigned CMD files
+
+Windows may show **Unknown publisher** or **Windows protected your PC** for the unsigned `Install-Journal.cmd`, `Start-Journal.cmd` or `Update-Journal.cmd` scripts. Cancel the prompt while you check the download.
+
+1. Confirm you downloaded both files from the [official release](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.0.2) and verified the SHA-256 checksum above. **Stop if the values differ.**
+2. In File Explorer, right-click the verified **The-Journal-Lab.zip** and choose **Properties → General**. If **Unblock** appears under Security, check it, then select **Apply → OK**.
+3. Choose **Extract All** into a new, empty folder. If you already extracted the ZIP, repeat extraction into a different empty folder. Preserve your existing installation and data.
+4. If **Unblock** is absent or a warning persists, follow the [Windows troubleshooting steps](docs/windows-installation.md#unsigned-cmd-files). Keep Windows security protections enabled.
 
 ### 5.4 Extract into a new folder
 
 Press Windows+E to open File Explorer. Click Downloads on the left. Find The-Journal-Lab.zip (not the checksum file). Right-click it, choose Extract All, select a new folder such as Downloads\JournalLab-Fresh, and click Extract. Open the extracted folder and then the TradingJournal folder. You should see Install-Journal.cmd, Start-Journal.cmd and Update-Journal.cmd. Alternatively, use these PowerShell commands:
 
-~~~powershell
+```powershell
 $destination = Join-Path $env:USERPROFILE "Downloads\JournalLab-Fresh"
 if (Test-Path $destination) { throw "Choose a new empty destination." }
 Expand-Archive -LiteralPath ".\The-Journal-Lab.zip" -DestinationPath $destination
 Set-Location (Join-Path $destination "TradingJournal")
 Get-ChildItem
-~~~
+```
 
 Never extract over a working journal. The internal directory is currently named TradingJournal for distribution compatibility.
 
@@ -186,15 +194,15 @@ Never extract over a working journal. The internal directory is currently named 
 
 Find Install-Journal.cmd inside the extracted TradingJournal folder and double-click it. A black command window opens. This is normal. You may see many lines of text while dependencies download. Wait until the installation finishes; do not press keys or close the window. If Windows displays a security warning, verify the source and checksum first; do not run an untrusted file. Alternatively, open PowerShell in that folder by clicking the File Explorer address bar, typing powershell and pressing Enter, then run:
 
-~~~powershell
+```powershell
 .\Install-Journal.cmd
-~~~
+```
 
 The installer downloads the software libraries needed by the journal, checks that the code works, and prepares the application to run on your computer. It then starts the journal. Allow it to finish; do not close the window during installation. A successful installation reports:
 
-~~~text
+```text
 Installation and validation complete.
-~~~
+```
 
 If any stage fails, resolve the error before proceeding. Do not skip validation.
 
@@ -202,7 +210,7 @@ If any stage fails, resolve the error before proceeding. Do not skip validation.
 
 Run from the repository root, one command at a time, checking each result:
 
-~~~powershell
+```powershell
 npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm install --frozen-lockfile --package-import-method=copy
 npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm test
 npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm typecheck
@@ -210,7 +218,7 @@ $env:JOURNAL_LOCAL_BUILD = "1"
 npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm build
 Remove-Item Env:JOURNAL_LOCAL_BUILD
 .\Start-Journal.cmd
-~~~
+```
 
 Use Start-Journal.cmd for everyday operation. It also enables automatic backups and allows the update button to work.
 
@@ -220,15 +228,15 @@ Open [http://127.0.0.1:3000](http://127.0.0.1:3000). A fresh journal should not 
 
 For later sessions, double-click Start-Journal.cmd or run:
 
-~~~powershell
+```powershell
 .\Start-Journal.cmd
-~~~
+```
 
 Keep the CMD window open while trading. Closing the browser tab does not necessarily stop the server. To stop the server, press Ctrl+C in its terminal and confirm if prompted. Check that port 3000 is no longer listening before starting another installation:
 
-~~~powershell
+```powershell
 Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue
-~~~
+```
 
 No output normally means there is no listener. Do not terminate an unfamiliar process just because it uses the port.
 
@@ -246,9 +254,9 @@ Open the journal in your browser. In the left sidebar click Accounts. Find the M
 
 Open your broker's MT5 desktop application and sign into your demo trading account. In the top-left menu click File, then Open Data Folder. A File Explorer window opens. Double-click MQL5, then Experts. Leave that window open. Open a second File Explorer window and navigate to the journal folder you extracted earlier. From your journal installation, copy:
 
-~~~text
+```text
 bridges\mt5\JournalLabSync.mq5
-~~~
+```
 
 into that Experts folder. To copy it, select the file, press Ctrl+C, switch to the Experts folder and press Ctrl+V. Do not move or delete the original file.
 
@@ -262,9 +270,9 @@ Return to MT5 and refresh Expert Advisors in the Navigator if necessary.
 
 Go to Tools > Options > Expert Advisors. Enable Allow WebRequest for listed URL and add exactly:
 
-~~~text
+```text
 http://127.0.0.1:3000
-~~~
+```
 
 Do not enable DLL imports for this EA. No remote journal URL is supported by the EA.
 
@@ -272,11 +280,11 @@ Do not enable DLL imports for this EA. No remote journal URL is supported by the
 
 Return to MT5. Open a chart by right-clicking a symbol in Market Watch and selecting Chart Window. Press Ctrl+N to show Navigator if it is hidden. Expand Expert Advisors. If the EA is missing, right-click Expert Advisors and select Refresh. Drag JournalLabSync onto the chart. In the settings dialog open Inputs and enter the values below. The chart symbol and timeframe do not restrict the account history collected. Configure:
 
-| Input | Value |
-| --- | --- |
-| JournalUrl | http://127.0.0.1:3000/api/mt5-sync |
-| SyncToken | Your private token from the journal |
-| SyncSeconds | 5 (default) |
+| Input       | Value                               |
+| ----------- | ----------------------------------- |
+| JournalUrl  | http://127.0.0.1:3000/api/mt5-sync  |
+| SyncToken   | Your private token from the journal |
+| SyncSeconds | 5 (default)                         |
 
 In the EA dialog, allow algorithmic trading in the Common tab, then click OK. Check the Algo Trading button in the main MT5 toolbar and enable it if required. The EA is read-only but still runs as an Expert Advisor.
 
@@ -325,9 +333,9 @@ The Windows launcher binds the server to 127.0.0.1. Do not forward port 3000 to 
 
 The default database path relative to the installation root is:
 
-~~~text
+```text
 apps\web\data\journal.db
-~~~
+```
 
 Preserve the entire data directory, including ancillary files and any SQLite sidecars, when making a stopped-server copy. Never upload your data directory to GitHub. Do not share screenshots containing tokens or private account details.
 
@@ -353,9 +361,9 @@ The original folder and its database are kept. If the update fails, you can stop
 
 Stop the journal and run from its root:
 
-~~~powershell
+```powershell
 .\Update-Journal.cmd
-~~~
+```
 
 This uses the local PowerShell updater and checks for a stable release. Start the new installation from the folder reported by the updater. Do not use a stale updater from a development ZIP as if it were the current stable updater.
 
@@ -367,29 +375,31 @@ If JOURNAL_VERSION is missing, the in-app updater cannot reliably compare instal
 
 Verify account count, trade count, P&L, annotations, attachments, MT5 token binding, connection heartbeat and backups. Recompile and replace the EA manually if release notes require an EA update.
 
-If migration fails, stop the failed installation and restart the original using Start-Journal.cmd. Any trades or annotations added only to the new database will not automatically appear in the old copy. Preserve both before attempting recovery.
+The v1.0.2 launcher attempts to restart the original journal if its updater returns a failure. Check the CMD window before starting any copy manually. If the new launcher was started but the application fails to load, stop it and use Start-Journal.cmd in the original folder. Any trades or annotations added only to the new database will not automatically appear in the old copy. Preserve both before attempting recovery.
 
 ## 12. Backups and restoration
 
 ### 12.1 Automatic backups
 
-Start-Journal.cmd enables SQLite online backup at database startup and refreshes journal-latest.db hourly and preserves the first successful snapshot of each UTC day. The first successful backup for each UTC day is retained indefinitely. The journal-latest.db file is refreshed at startup and hourly after integrity verification. Before an update, an independent verified JournalLab-PreUpdate backup is created. Keep these files private. 
+Start-Journal.cmd enables SQLite online backup. The journal verifies a snapshot at startup and hourly, refreshes journal-latest.db and retains the first successful snapshot of each UTC day. The updater also saves a separate verified pre-update snapshot. Keep these files private.
+
+In v1.0.2, Settings → About shows the last verified backup this session, daily file count and other installation folders when readable. A failed backup triggers an alert and retries every five minutes. Check disk space, write permissions and hard-link support. Retention is manual. Before moving old folders to another disk, identify the active installation and test a restore. Keep the matching encryption key separately protected.
 
 Default backup location:
 
-~~~text
+```text
 %USERPROFILE%\Downloads\TradingJournalBackups\<installation-id>\journal-YYYY-MM-DD.db
-~~~
+```
 
 The installation ID is derived from the real database directory path. Moving or renaming the installation can create a new backup subfolder. The backup code verifies SQLite integrity and normalizes the snapshot journal mode. The destination filesystem must support hard links.
 
 List backups in PowerShell:
 
-~~~powershell
+```powershell
 Get-ChildItem "$env:USERPROFILE\Downloads\TradingJournalBackups" -Recurse -Filter "journal-*.db" |
   Sort-Object LastWriteTime -Descending |
   Select-Object FullName, Length, LastWriteTime
-~~~
+```
 
 These are database snapshots, not necessarily complete backups of attachments and encryption keys. Keep a separate copy of the entire stopped data directory on another disk.
 
@@ -397,13 +407,13 @@ These are database snapshots, not necessarily complete backups of attachments an
 
 Stop the server and verify port 3000 is free. Run from the journal root:
 
-~~~powershell
+```powershell
 if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw "Stop the journal first." }
 $backup = Join-Path $env:USERPROFILE ("Downloads\JournalLab-FullBackup-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
 if (Test-Path $backup) { throw "Backup destination exists." }
 Copy-Item -LiteralPath ".\apps\web\data" -Destination $backup -Recurse
 Get-ChildItem -LiteralPath $backup
-~~~
+```
 
 Keep this copy private and preferably on another physical drive. Do not copy only a live journal.db while SQLite is writing to WAL.
 
@@ -411,7 +421,7 @@ Keep this copy private and preferably on another physical drive. Do not copy onl
 
 Run from a working installation root after dependencies are installed. Set the source to the actual backup file you selected:
 
-~~~powershell
+```powershell
 $source = Read-Host "Enter the full path to the backup .db file"
 $test = Join-Path ([IO.Path]::GetTempPath()) ("JournalLab-Restore-" + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $test | Out-Null
@@ -419,7 +429,7 @@ Copy-Item -LiteralPath $source -Destination (Join-Path $test "restored.db")
 Push-Location ".\apps\web"
 node -e "const D=require('better-sqlite3');const d=new D(process.argv[1],{readonly:true,fileMustExist:true});try{const r=d.pragma('integrity_check',{simple:true});console.log('Integrity:',r);if(r!=='ok')process.exitCode=1;for(const t of ['trades','accounts'])console.log(t,d.prepare('SELECT COUNT(*) AS n FROM '+t).get().n)}finally{d.close()}" (Join-Path $test "restored.db")
 Pop-Location
-~~~
+```
 
 An integrity result of ok verifies SQLite structural integrity, not that every recent trade or attachment is present. Compare record counts and dates with your expectations.
 
@@ -437,44 +447,44 @@ To uninstall, stop the server, remove the EA from its MT5 chart if no longer nee
 
 ## 14. Troubleshooting
 
-| Problem | What to do |
-| --- | --- |
-| Node not recognized | Install Node LTS and reopen the terminal; run where.exe node |
-| npm.ps1 cannot be loaded | Use npm.cmd in PowerShell |
-| pnpm UNKNOWN / EPERM | Close journal and file-using processes, verify permissions and disk space, rerun installer |
-| Symlink privilege error | Use current local CMD build; do not enable Developer Mode merely to bypass an unexplained failure |
-| Missing BUILD_ID | Run Install-Journal.cmd successfully |
-| Port 3000 already in use | Identify the listener; stop the other journal |
-| Browser does not open | Open http://127.0.0.1:3000 manually |
-| Unsafe download warning | Verify origin and checksum before trusting the file |
-| Unsigned PowerShell script | Use Update-Journal.cmd; do not disable system-wide execution policy |
-| Update destination exists | Inspect it; move failed staging folder aside only after identifying the working installation |
-| Checksum mismatch | Stop and redownload both assets from the same release |
-| No stable release found | Continue with current installation; check Releases |
-| SQLite busy / WAL | Stop the journal; use WAL-aware migration; never delete live sidecars |
-| MT5 HTTP 401 | Verify token and exact login/server binding |
-| MT5 WebRequest fails | Check allowed URL, EA inputs, Algo Trading and local server |
-| Incorrect trade timestamps | Verify broker timezone and historical DST |
-| Missing history | Check broker history availability and EA logs; reconcile manually |
-| Backup missing | Check server logs, folder permissions, free space and hard-link support |
+| Problem                    | What to do                                                                                        |
+| -------------------------- | ------------------------------------------------------------------------------------------------- |
+| Node not recognized        | Install Node LTS and reopen the terminal; run where.exe node                                      |
+| npm.ps1 cannot be loaded   | Use npm.cmd in PowerShell                                                                         |
+| pnpm UNKNOWN / EPERM       | Close journal and file-using processes, verify permissions and disk space, rerun installer        |
+| Symlink privilege error    | Use current local CMD build; do not enable Developer Mode merely to bypass an unexplained failure |
+| Missing BUILD_ID           | Run Install-Journal.cmd successfully                                                              |
+| Port 3000 already in use   | Identify the listener; stop the other journal                                                     |
+| Browser does not open      | Open http://127.0.0.1:3000 manually                                                               |
+| Unsafe download warning    | Verify origin and checksum before trusting the file                                               |
+| Unsigned PowerShell script | Use Update-Journal.cmd; do not disable system-wide execution policy                               |
+| Update destination exists  | Inspect it; move failed staging folder aside only after identifying the working installation      |
+| Checksum mismatch          | Stop and redownload both assets from the same release                                             |
+| No stable release found    | Continue with current installation; check Releases                                                |
+| SQLite busy / WAL          | Stop the journal; use WAL-aware migration; never delete live sidecars                             |
+| MT5 HTTP 401               | Verify token and exact login/server binding                                                       |
+| MT5 WebRequest fails       | Check allowed URL, EA inputs, Algo Trading and local server                                       |
+| Incorrect trade timestamps | Verify broker timezone and historical DST                                                         |
+| Missing history            | Check broker history availability and EA logs; reconcile manually                                 |
+| Backup missing             | Check server logs, folder permissions, free space and hard-link support                           |
 
 ### 14.1 Dependency repair
 
 From the installation root, with the journal stopped:
 
-~~~powershell
+```powershell
 npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm install --frozen-lockfile --force --package-import-method=copy
 .\Install-Journal.cmd
-~~~
+```
 
 This reinstalls dependencies; it is not a database reset. If it fails, retain the error output and seek help. Do not delete the data folder or disable antivirus protections.
 
 ### 14.2 Identify a port conflict
 
-~~~powershell
+```powershell
 Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue |
   Select-Object LocalAddress, LocalPort, OwningProcess
-~~~
+```
 
 Use Task Manager to identify the owning process. Close it normally if it is your old journal.
 
@@ -486,18 +496,18 @@ The supplied Update-Journal.cmd uses process-scoped RemoteSigned and unblocks it
 
 Install [Git](https://git-scm.com/download/win) and Node LTS. Clone the active branch:
 
-~~~powershell
+```powershell
 git clone --branch feature/mt5-auto-sync https://github.com/ForeignerK47/the-journal-lab.git
 Set-Location the-journal-lab
 npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm install --frozen-lockfile --package-import-method=copy
 npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm dev
-~~~
+```
 
 Development mode is not the supported production updater path. Keep development databases separate from real trading data.
 
 Repository layout:
 
-~~~text
+```text
 apps/web/                  Next.js application and SQLite server
 packages/core/             Trade reconstruction and analytics
 packages/importers/        Import adapters
@@ -509,13 +519,13 @@ Start-Journal.cmd          Local launcher
 Journal-Launcher.cjs       Server and update handoff
 Update-Journal.cmd         Manual update entry point
 Update-Journal.ps1         Stable release migration
-~~~
+```
 
 ## 16. Testing and release process (maintainers only)
 
 Run from the repository root:
 
-~~~powershell
+```powershell
 npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm test
 npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm typecheck
 node --check Journal-Launcher.cjs
@@ -525,7 +535,7 @@ Pop-Location
 $env:JOURNAL_LOCAL_BUILD = "1"
 npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm build
 Remove-Item Env:JOURNAL_LOCAL_BUILD
-~~~
+```
 
 CI validates Windows and Ubuntu, updater syntax, automated tests, WAL-aware migration, type checking, production build and Windows CMD installation without starting the server. The distribution job packages tracked source and generates SHA-256. These tests do not compile the EA or prove the full live updater path. Local Windows acceptance of v1.0.1 separately verified the one-click upgrade from v1.0.0, existing trade totals, MT5 heartbeat, relocation, SQLite backup restoration and restart. Newly executed trades after the upgrade and failure recovery were not part of that live test.
 

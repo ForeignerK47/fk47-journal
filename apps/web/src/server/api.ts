@@ -30,10 +30,6 @@ export const handler =
       }
       return await fn(...args);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Internal error";
-      return NextResponse.json(
-        { error: message },
-        { status: error instanceof RequestError ? 400 : 500 },
-      );
+      return error instanceof RequestError ? bad(error.message) : bad("Internal server error", 500);
     }
   };

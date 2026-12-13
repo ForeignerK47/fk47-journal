@@ -1,27 +1,32 @@
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { dailyBackup } from "./backup";
+import { runBackup, type BackupStatus } from "./backup";
 import * as schema from "./schema";
 import { openJournalDatabase } from "./bootstrap";
 
 export const dataDir = (): string => process.env.JOURNAL_DATA_DIR ?? join(process.cwd(), "data");
 
-const globalForDb = globalThis as unknown as { __journalDb?: ReturnType<typeof createDb> };
+const globalForDb = globalThis as unknown as {
+  __journalBackup?: BackupStatus;
+  __journalDb?: ReturnType<typeof createDb>;
+};
+
+export const backupStatus = (globalForDb.__journalBackup ??= {
+  state: process.env.JOURNAL_AUTO_BACKUP === "1" ? "pending" : "disabled",
+} as BackupStatus);
 
 const createDb = () => {
   const dir = dataDir();
   mkdirSync(dir, { recursive: true });
   const sqlite = openJournalDatabase(join(dir, "journal.db"));
   if (process.env.JOURNAL_AUTO_BACKUP === "1") {
-    let running = false;
     const backup = async () => {
-      if (running) return;
-      running = true;
-      try { await dailyBackup(sqlite, dir, new Date(), process.env.JOURNAL_BACKUP_DIR || undefined); } catch (error) { console.error("Journal backup failed", error); } finally { running = false; }
+      await runBackup(backupStatus, sqlite, dir, process.env.JOURNAL_BACKUP_DIR || undefined);
+      const minutes = backupStatus.state === "failed" ? 5 : 60;
+      setTimeout(backup, minutes * 60000).unref();
     };
     void backup();
-    setInterval(backup, 60 * 60 * 1000).unref();
   }
   return drizzle(sqlite, { schema });
 };

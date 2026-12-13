@@ -1,5 +1,6 @@
 "use client";
 
+import { BackupNotice } from "./backup-notice";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
@@ -25,7 +26,9 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-function JournalLabMark({ className }: { className?: string }) { return <img src="/journal-lab.svg" alt="" className={className} />; }
+function JournalLabMark({ className }: { className?: string }) {
+  return <img src="/journal-lab.svg" alt="" className={className} />;
+}
 import { PrivacyToggle } from "./privacy";
 import { ThemeToggle } from "./theme";
 import { PageTransition } from "./page-transition";
@@ -269,7 +272,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </aside>
-      <PageTransition>{children}</PageTransition>
+      <PageTransition>
+        <BackupNotice />
+        {children}
+      </PageTransition>
     </div>
   );
 }

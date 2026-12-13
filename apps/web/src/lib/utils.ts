@@ -45,3 +45,11 @@ export const fmtDuration = (ms: number | null | undefined): string => {
 
 export const pnlClass = (value: number): string =>
   value > 0 ? "text-profit" : value < 0 ? "text-loss" : "text-muted-foreground";
+
+export const fmtCount = (count: number, label: string) =>
+  `${count} ${label}${count === 1 ? "" : "s"}`;
+
+export function fmtSyncTime(iso: string | null) {
+  if (!iso || !Number.isFinite(Date.parse(iso))) return "Unavailable";
+  return new Date(iso).toLocaleString(undefined, { timeZoneName: "short" });
+}

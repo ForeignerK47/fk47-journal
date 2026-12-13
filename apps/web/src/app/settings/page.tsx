@@ -11,6 +11,7 @@ import {
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
+import { BackupNotice } from "@/components/backup-notice";
 import { JournalUpdate } from "@/components/journal-update";
 import { JournalDefaultSettings } from "@/components/journal-default-settings";
 import { ContractMultiplierSettings, TimeZoneSettings } from "@/components/journal-settings";
@@ -176,11 +177,24 @@ function Settings() {
               <div className="space-y-4">
                 {id === "about" && active === "about" && (
                   <Card>
-                    <CardHeader><CardTitle>The Journal Lab</CardTitle></CardHeader>
+                    <CardHeader>
+                      <CardTitle>The Journal Lab</CardTitle>
+                    </CardHeader>
                     <CardContent className="space-y-4">
-                      <p className="text-sm text-muted-foreground">Open-source trading journal with local data storage and MetaTrader 5 synchronization.</p>
+                      <p className="text-sm text-muted-foreground">
+                        Open-source trading journal with local data storage and MetaTrader 5
+                        synchronization.
+                      </p>
+                      <BackupNotice details />
                       <JournalUpdate />
-                      <a href="https://github.com/ForeignerK47/the-journal-lab" target="_blank" rel="noreferrer" className="inline-block text-sm underline underline-offset-2">View on GitHub</a>
+                      <a
+                        href="https://github.com/ForeignerK47/the-journal-lab"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-block text-sm underline underline-offset-2"
+                      >
+                        View on GitHub
+                      </a>
                     </CardContent>
                   </Card>
                 )}

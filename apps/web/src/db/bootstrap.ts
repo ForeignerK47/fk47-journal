@@ -205,6 +205,11 @@ const hasColumn = (sqlite: Database.Database, table: string, name: string) =>
     (column) => column.name === name,
   );
 
+// Keep the dedicated-account guard cheap even on snapshot-only heartbeats.
+export const foreignExecution = `source <> 'sync' OR CASE WHEN json_valid(import_metadata_json)
+  THEN coalesce(json_extract(import_metadata_json, '$.group') NOT GLOB 'mt5-ea:*', 1)
+  ELSE 1 END`;
+
 function migrate(sqlite: Database.Database) {
   sqlite.exec(BOOTSTRAP_SQL);
   if (!hasColumn(sqlite, "folders", "deleted_at")) {
@@ -217,6 +222,9 @@ function migrate(sqlite: Database.Database) {
   if (!hasColumn(sqlite, "executions", "import_metadata_json")) {
     sqlite.exec("ALTER TABLE executions ADD COLUMN import_metadata_json TEXT");
   }
+  sqlite.exec(
+    `CREATE INDEX IF NOT EXISTS executions_non_mt5 ON executions(account_id) WHERE ${foreignExecution}`,
+  );
   // Materialize CSV bounds once so connection and range lookups never scan candle JSON.
   for (const name of ["bar_count", "first_time", "last_time"]) {
     if (!hasColumn(sqlite, "market_csv_datasets", name))

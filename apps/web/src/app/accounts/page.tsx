@@ -24,7 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { postJson, useApi } from "@/lib/use-api";
-import { fmtMoney } from "@/lib/utils";
+import { fmtCount, fmtMoney, fmtSyncTime } from "@/lib/utils";
 import { MonetaryValue, MonetaryField } from "@/components/privacy";
 
 interface AccountRow {
@@ -174,14 +174,19 @@ function Accounts() {
             <CardContent className="space-y-3">
               {account.snapshot && (
                 <div className="text-sm">
-                  {account.snapshot.balance !== undefined && <div>Broker balance: <MonetaryValue>{fmtMoney(account.snapshot.balance)}</MonetaryValue></div>}
+                  {account.snapshot.balance !== undefined && (
+                    <div>
+                      Broker balance:{" "}
+                      <MonetaryValue>{fmtMoney(account.snapshot.balance)}</MonetaryValue>
+                    </div>
+                  )}
                   Broker equity:{" "}
                   <span className="tnum font-medium">
                     <MonetaryValue>{fmtMoney(account.snapshot.equity)}</MonetaryValue>
                   </span>
                   <span className="ml-2 text-xs text-muted-foreground">
-                    {account.snapshot.positions.length} open positions · synced{" "}
-                    {account.lastSyncAt?.slice(0, 16).replace("T", " ")}
+                    {fmtCount(account.snapshot.positions.length, "open position")} · Snapshot
+                    updated {fmtSyncTime(account.lastSyncAt)}
                   </span>
                 </div>
               )}

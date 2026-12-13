@@ -1,5 +1,6 @@
 @echo off
 setlocal
+set "JOURNAL_AUTO_BACKUP=0"
 cd /d "%~dp0"
 where node >nul 2>&1
 if errorlevel 1 (

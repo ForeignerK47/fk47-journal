@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [The Journal Lab v1.0.2](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.0.2) — 2026-12-13
+
+- Check MT5 account isolation without loading history on heartbeats. Handle invalid broker times and fractional closes consistently.
+- Show backup failures, retry them automatically and report retained installation folders.
+- Preserve failed update attempts separately and restart the original journal on in-app updater failure.
+- Patch framework and test dependencies and limit error details returned to clients.
+- Display local sync times with a time zone, identify development builds and correct singular labels.
+- See the [audit and release checklist](docs/v1.0.2-audit.md) for validation limits.
+
 ## [Unreleased]
 
 ### Added

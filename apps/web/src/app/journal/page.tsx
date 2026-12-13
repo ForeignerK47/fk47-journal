@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import Loading from "@/app/loading";
 import { useApi } from "@/lib/use-api";
-import { fmtPercent } from "@/lib/utils";
+import { fmtCount, fmtPercent } from "@/lib/utils";
 
 interface JournalDay {
   date: string;
@@ -118,7 +118,7 @@ function Journal() {
         {data && data.days.length > PAGE_SIZE && (
           <div className="flex flex-wrap items-center justify-between gap-3 py-2 text-xs text-muted-foreground">
             <span role="status">
-              Showing {Math.min(limit, data.days.length)} of {data.days.length} days
+              Showing {Math.min(limit, data.days.length)} of {fmtCount(data.days.length, "day")}
             </span>
             {limit < data.days.length && (
               <Button

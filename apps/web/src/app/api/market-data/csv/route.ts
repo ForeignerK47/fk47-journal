@@ -1,6 +1,7 @@
+import { MarketDataError } from "@/server/market-data/provider";
 import { bad, handler, ok, requireValue } from "@/server/api";
 import { csvDatasets, importCsvDataset, removeCsvDataset } from "@/server/market-data/csv";
-import { MAX_CSV_BYTES, parseMarketCsv } from "@/lib/market-csv";
+import { MarketCsvError, MAX_CSV_BYTES, parseMarketCsv } from "@/lib/market-csv";
 import { isResolution, RESOLUTIONS, type Resolution } from "@/lib/market-data";
 export const GET = handler(() => ok({ datasets: csvDatasets() }));
 export const POST = handler(async (request: Request) => {
@@ -62,6 +63,8 @@ export const POST = handler(async (request: Request) => {
       sample: bars.slice(0, 3),
     });
   } catch (error) {
-    return bad(error instanceof Error ? error.message : "Invalid candle CSV.");
+    if (error instanceof MarketCsvError || error instanceof MarketDataError)
+      return bad(error.message);
+    throw error;
   }
 });
