@@ -58,14 +58,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Package tracked source only
         run: |
-          git archive --format=zip --prefix=TradingJournal/ --output=FK47-Journal.zip HEAD
+          git archive --format=zip --prefix=TradingJournal/ --output=The-Journal-Lab.zip HEAD
           mkdir -p TradingJournal
           printf "%s\n" "$GITHUB_SHA" > TradingJournal/JOURNAL_REVISION
-          zip -q FK47-Journal.zip TradingJournal/JOURNAL_REVISION
-          sha256sum FK47-Journal.zip > FK47-Journal.zip.sha256
+          zip -q The-Journal-Lab.zip TradingJournal/JOURNAL_REVISION
+          sha256sum The-Journal-Lab.zip > The-Journal-Lab.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: FK47-Journal
+          name: The-Journal-Lab
           path: |
-            FK47-Journal.zip
-            FK47-Journal.zip.sha256
+            The-Journal-Lab.zip
+            The-Journal-Lab.zip.sha256
