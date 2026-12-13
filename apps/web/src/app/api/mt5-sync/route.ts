@@ -1,7 +1,8 @@
+import { foreignExecution } from "@/db/bootstrap";
 import { authenticateMt5 } from "@/server/mt5-connections";
 import { recordMt5Levels } from "@/server/mt5-levels";
 import { mt5Utc } from "@/server/mt5-time";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { validateMt5Snapshot } from "@/server/mt5-snapshot";
 import { mapMt5Deals } from "@/server/mt5-deals";
 import { accounts, db } from "@/db";
@@ -56,28 +57,22 @@ export const POST = handler(
     );
     const fresh = db.select().from(accounts).where(eq(accounts.id, accountId)).get();
     requireValue(
-      fresh && !fresh.archivedAt && fresh.currency === body.currency,
+      fresh && fresh.kind === "import" && !fresh.archivedAt && fresh.currency === body.currency,
       "Account changed during sync.",
     );
     requireValue(
       body.mode === undefined || body.mode === "snapshot" || body.mode === "incremental",
       "Unknown sync mode.",
     );
-    const existing = listExecutions(accountId);
-    requireValue(
-      existing.every(
-        (r) =>
-          r.source === "sync" &&
-          r.importMetadataJson &&
-          JSON.parse(r.importMetadataJson).group?.startsWith("mt5-ea:"),
-      ),
-      "Use a new account; do not mix imports.",
-    );
     // Snapshot-only heartbeat does not modify execution history.
     if (body.mode === "snapshot") {
       requireValue(body.deals.length === 0 && body.snapshot !== undefined, "Invalid heartbeat.");
       const snapshot = validateMt5Snapshot(body.snapshot);
       db.transaction(() => {
+        const mixed = db.get(
+          sql`SELECT 1 FROM executions WHERE account_id=${accountId} AND (${sql.raw(foreignExecution)}) LIMIT 1`,
+        );
+        requireValue(!mixed, "Use a new account; do not mix imports.");
         recordMt5Levels(accountId, snapshot, new Date().toISOString());
         db.update(accounts)
           .set({ snapshotJson: JSON.stringify(snapshot), lastSyncAt: new Date().toISOString() })
@@ -87,22 +82,42 @@ export const POST = handler(
       return ok({ heartbeat: true });
     }
     const incremental = body.mode === "incremental";
-    const known = new Map(existing.map((e) => [JSON.parse(e.importMetadataJson!).id, e]));
+    const existing = listExecutions(accountId).map((e) => {
+      const meta = e.importMetadataJson && JSON.parse(e.importMetadataJson);
+      requireValue(
+        e.source === "sync" && typeof meta?.group === "string" && meta.group.startsWith("mt5-ea:"),
+        "Use a new account; do not mix imports.",
+      );
+      return { ...e, meta };
+    });
+    const known = new Map(existing.map((e) => [e.meta.id, e]));
+    requireValue(
+      known.size === existing.length,
+      "Duplicate stored tickets. Reconcile before continuing.",
+    );
     const seeds = new Map<string, { group: string; symbol: string; quantity: number }>();
-    for (const e of existing) {
-      const group = JSON.parse(e.importMetadataJson!).group;
-      const seed = seeds.get(group) ?? { group, symbol: e.symbol, quantity: 0 };
-      seed.quantity += e.quantity * (e.side === "buy" ? 1 : -1);
-      seeds.set(group, seed);
-    }
+    if (incremental)
+      for (const e of existing) {
+        const group = e.meta.group;
+        const seed = seeds.get(group) ?? { group, symbol: e.symbol, quantity: 0 };
+        seed.quantity += e.quantity * (e.side === "buy" ? 1 : -1);
+        seeds.set(group, seed);
+      }
+    // Round-off after fractional closes must not create a phantom position.
+    for (const seed of seeds.values()) if (Math.abs(seed.quantity) < 1e-9) seed.quantity = 0;
+    const overlaps = new Set<string>();
     // Incremental batches must contain only new tickets; retries fall back to full reconciliation.
     const pending = incremental
       ? body.deals.filter((d: any) => {
           const old = known.get(d?.ticket);
           if (!old) return true;
-          const meta = JSON.parse(old.importMetadataJson!);
+          requireValue(!overlaps.has(d.ticket), "Duplicate ticket in payload.");
+          overlaps.add(d.ticket);
+          const meta = old.meta;
           requireValue(
-            d.symbol === old.symbol &&
+            (d.entry === "in" || d.entry === "out" || d.entry === "inout" || d.entry === "outby") &&
+              Number.isFinite(d.profit) &&
+              d.symbol === old.symbol &&
               d.side === old.side &&
               d.volume === old.quantity &&
               d.price === old.price &&
@@ -128,7 +143,7 @@ export const POST = handler(
     // Reject corrections or missing previously synced tickets rather than duplicating them.
     const byId = new Map(rows.map((r) => [r.importMetadata!.id, r]));
     for (const old of incremental ? [] : existing) {
-      const meta = JSON.parse(old.importMetadataJson!);
+      const meta = old.meta;
       const row = byId.get(meta.id);
       requireValue(
         row &&

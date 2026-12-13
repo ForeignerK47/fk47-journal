@@ -1,3 +1,4 @@
+import { brokerFormatter } from "@/server/mt5-time";
 import { mt5Levels } from "@/server/mt5-levels";
 import { eq } from "drizzle-orm";
 import { accounts, db } from "@/db";
@@ -32,7 +33,8 @@ export const POST = handler(async (request: Request) => {
       request.headers.get("content-type")?.startsWith("application/json"),
     "Same-origin JSON required.",
   );
-  const b = await request.json();
+  const b = await request.json().catch(() => null);
+  requireValue(b && typeof b === "object", "Invalid connection details.");
   if (b.action === "revoke") {
     requireValue(typeof b.accountId === "string", "Account required.");
     revokeMt5Binding(b.accountId);
@@ -63,9 +65,9 @@ export const POST = handler(async (request: Request) => {
     !mt5Bindings().some((x) => x.login === b.login && x.server === b.server),
     "Account already connected.",
   );
-  if (b.zone) {
+  if (b.zone != null && b.zone !== "") {
     requireValue(typeof b.zone === "string" && b.zone.length <= 100, "Invalid timezone.");
-    new Intl.DateTimeFormat("en", { timeZone: b.zone });
+    brokerFormatter(b.zone);
   }
   const accountId = newId();
   const token = db.transaction(() => {
