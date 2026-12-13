@@ -14,7 +14,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
 </div>
 
-> **The Journal Lab v1.0.3** · [Download the Windows CMD package and SHA-256 checksum](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.0.3). Back up your journal before upgrading. Verify MT5 synchronization on a demo account before relying on it for a live or funded account.
+> **The Journal Lab v1.0.4** · [Download the Windows CMD package and SHA-256 checksum](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.0.4). Back up your journal before upgrading. Verify MT5 synchronization on a demo account before relying on it for a live or funded account.
 
 On mobile, open the navigation menu to find **Privacy mode** and the sun and moon buttons. The highlighted icon shows the current theme. On desktop, these controls are at the bottom of the sidebar.
 
@@ -173,7 +173,7 @@ A checksum detects corruption or mismatch against the published checksum; it is 
 
 Windows may show **Unknown publisher** or **Windows protected your PC** for the unsigned `Install-Journal.cmd`, `Start-Journal.cmd` or `Update-Journal.cmd` scripts. Cancel the prompt while you check the download.
 
-1. Confirm you downloaded both files from the [official release](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.0.3) and verified the SHA-256 checksum above. **Stop if the values differ.**
+1. Confirm you downloaded both files from the [official release](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.0.4) and verified the SHA-256 checksum above. **Stop if the values differ.**
 2. In File Explorer, right-click the verified **The-Journal-Lab.zip** and choose **Properties → General**. If **Unblock** appears under Security, check it, then select **Apply → OK**.
 3. Choose **Extract All** into a new, empty folder. If you already extracted the ZIP, repeat extraction into a different empty folder. Preserve your existing installation and data.
 4. If **Unblock** is absent or a warning persists, follow the [Windows troubleshooting steps](docs/windows-installation.md#unsigned-cmd-files). Keep Windows security protections enabled.

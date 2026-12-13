@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [The Journal Lab v1.0.4](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.0.4) — 2026-12-13
+
+- Fix a Windows install and update failure on Node.js 25 and 26. The mobile navigation tests now store preferences in their own simulated browser.
+- Add Windows validation on Node.js 26 alongside the existing Windows and Ubuntu checks on Node.js 24.
+
 ## [The Journal Lab v1.0.3](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.0.3) — 2026-12-13
 
 - Fix lingering navigation labels when opening or closing the mobile menu or following a link.
