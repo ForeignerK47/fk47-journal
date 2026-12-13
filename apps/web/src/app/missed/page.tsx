@@ -227,7 +227,7 @@ function Missed() {
                   <option value="short">Short</option>
                 </OptionSelect>
               </Field>
-              {formField("observedAt", "Observed at (device time)", "datetime-local")}
+              {formField("observedAt", "Observed at (local time)", "datetime-local")}
               <Field label="Strategy">
                 <OptionSelect
                   className={fieldClass}

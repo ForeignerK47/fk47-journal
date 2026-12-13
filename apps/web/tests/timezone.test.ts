@@ -215,7 +215,7 @@ describe("statement and display timezones are independent", () => {
 });
 
 describe("display formatting", () => {
-  it("handles DST offsets, midnight and fractional-hour zones without the device timezone", () => {
+  it("handles DST offsets, midnight and fractional-hour zones without the system time zone", () => {
     expect(formatTimestamp("2026-01-05T07:00:00Z", "Europe/Helsinki")).toBe("2026-01-05 09:00:00");
     expect(formatTimestamp("2026-07-05T06:00:00Z", "Europe/Helsinki")).toBe("2026-07-05 09:00:00");
     expect(formatTimestamp("2026-07-05T03:00:00Z", "America/Asuncion")).toBe("2026-07-05 00:00:00");

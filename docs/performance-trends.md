@@ -16,4 +16,4 @@ Native application Recharts line charts use a single product blue and a dashed n
 
 Sparse fallback: under 20 trades shows progress toward a full window; 20 to 26 trades shows the latest full-window values without an underpowered line chart. At least 8 complete windows (27 trades) enables lines. Empty results have no fabricated values. Mixed currencies retain win rate but hide monetary comparisons without FX conversion. Monetary values honor privacy mode.
 
-The report and chart code are lazy-loaded. Shared chart entrance behavior respects reduced motion. Responsive cards stack on small viewports; exact-value rows scroll within their own container. Loading and request failure/retry states use existing application primitives.
+The report and chart code are lazy-loaded. Shared chart entrance behavior respects reduced motion. Cards stack when you narrow the browser window. Rows with exact values scroll within their own container. Loading and request failure/retry states use existing application primitives.

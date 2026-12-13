@@ -743,7 +743,7 @@ body.dashboard-is-dragging .journal-hover-card {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   .dashboard-grid-card {
-    grid-column: span var(--dashboard-span-tablet, 6);
+    grid-column: span var(--dashboard-span-medium, 6);
   }
 }
 @container dashboard (min-width: 1060px) {

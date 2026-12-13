@@ -74,7 +74,7 @@ export function TimeZoneSettings() {
                 setSaved(false);
               }}
             >
-              Use this device's timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone})
+              Use this computer’s time zone ({Intl.DateTimeFormat().resolvedOptions().timeZone})
             </button>
           </div>
           <div>
