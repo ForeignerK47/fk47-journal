@@ -5,7 +5,7 @@ if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyCont
 if (Get-ChildItem -LiteralPath $root -Force -File | Where-Object { $_.Name -like '.env*' -and $_.Name -ne '.env.example' }) { throw 'Custom environment files: manual migration required.' }
 if (Get-ChildItem -LiteralPath (Join-Path $root 'apps\web') -Force -File | Where-Object { $_.Name -like '.env*' -and $_.Name -ne '.env.example' }) { throw 'Custom environment files: manual migration required.' }
 if ($env:JOURNAL_DATA_DIR) { throw 'Custom data directory: use a manual backup and update.' }
-$repo = 'ForeignerK47/fk47-journal'
+$repo = 'ForeignerK47/the-journal-lab'
 $headers = @{ 'User-Agent' = 'JournalLabUpdater' }
 $release = Invoke-RestMethod -Headers $headers -Uri "https://api.github.com/repos/$repo/releases/latest"
 $tag = $release.tag_name
