@@ -142,8 +142,8 @@ Node must report version 22 or newer. Use npm.cmd rather than npm in PowerShell 
 
 Open [The Journal Lab Releases](https://github.com/ForeignerK47/the-journal-lab/releases) in your browser. Find the latest published stable release, scroll down to Assets and expand it if necessary. Click each of the two filenames below. Wait for both downloads to finish. Do not select GitHub's automatically generated Source code (zip), because it may not contain the installed-version file.
 
-- FK47-Journal.zip
-- FK47-Journal.zip.sha256
+- The-Journal-Lab.zip
+- The-Journal-Lab.zip.sha256
 
 If no stable release exists, do not assume a version has been published. Developers and testers may obtain a development artifact from a successful [MT5 validation run](https://github.com/ForeignerK47/the-journal-lab/actions/workflows/mt5-validation.yml). GitHub Actions artifacts are outer ZIP containers; extract them first to obtain the inner distribution ZIP and checksum. Development artifacts are not stable releases and may lack version metadata required by the in-app updater.
 
@@ -153,15 +153,15 @@ Open PowerShell. Assuming both release files are in Downloads:
 
 ~~~powershell
 Set-Location "$env:USERPROFILE\Downloads"
-Get-FileHash -LiteralPath ".\FK47-Journal.zip" -Algorithm SHA256
-Get-Content -LiteralPath ".\FK47-Journal.zip.sha256"
+Get-FileHash -LiteralPath ".\The-Journal-Lab.zip" -Algorithm SHA256
+Get-Content -LiteralPath ".\The-Journal-Lab.zip.sha256"
 ~~~
 
 Compare all 64 hexadecimal characters, ignoring letter case. For an automatic comparison:
 
 ~~~powershell
-$expected = ((Get-Content ".\FK47-Journal.zip.sha256" -Raw).Trim() -split '\s+')[0]
-$actual = (Get-FileHash ".\FK47-Journal.zip" -Algorithm SHA256).Hash
+$expected = ((Get-Content ".\The-Journal-Lab.zip.sha256" -Raw).Trim() -split '\s+')[0]
+$actual = (Get-FileHash ".\The-Journal-Lab.zip" -Algorithm SHA256).Hash
 if ($expected -notmatch '^[a-fA-F0-9]{64}$' -or $actual -ne $expected) { throw "Checksum mismatch. Stop." }
 Write-Host "SHA-256 verified"
 ~~~
@@ -170,12 +170,12 @@ A checksum detects corruption or mismatch against the published checksum; it is 
 
 ### 5.4 Extract into a new folder
 
-Press Windows+E to open File Explorer. Click Downloads on the left. Find FK47-Journal.zip (not the checksum file). Right-click it, choose Extract All, select a new folder such as Downloads\FK47-Fresh, and click Extract. Open the extracted folder and then the TradingJournal folder. You should see Install-Journal.cmd, Start-Journal.cmd and Update-Journal.cmd. Alternatively, use these PowerShell commands:
+Press Windows+E to open File Explorer. Click Downloads on the left. Find The-Journal-Lab.zip (not the checksum file). Right-click it, choose Extract All, select a new folder such as Downloads\JournalLab-Fresh, and click Extract. Open the extracted folder and then the TradingJournal folder. You should see Install-Journal.cmd, Start-Journal.cmd and Update-Journal.cmd. Alternatively, use these PowerShell commands:
 
 ~~~powershell
-$destination = Join-Path $env:USERPROFILE "Downloads\FK47-Fresh"
+$destination = Join-Path $env:USERPROFILE "Downloads\JournalLab-Fresh"
 if (Test-Path $destination) { throw "Choose a new empty destination." }
-Expand-Archive -LiteralPath ".\FK47-Journal.zip" -DestinationPath $destination
+Expand-Archive -LiteralPath ".\The-Journal-Lab.zip" -DestinationPath $destination
 Set-Location (Join-Path $destination "TradingJournal")
 Get-ChildItem
 ~~~
@@ -373,7 +373,7 @@ If migration fails, stop the failed installation and restart the original using 
 
 ### 12.1 Automatic backups
 
-Start-Journal.cmd enables SQLite online backup at database startup and refreshes journal-latest.db hourly and preserves the first successful snapshot of each UTC day. The first successful backup for each UTC day is retained indefinitely. The journal-latest.db file is refreshed at startup and hourly after integrity verification. Before an update, an independent verified FK47-PreUpdate backup is created. Keep these files private. The legacy LuxJournalSync.mq5 filename is retained for compatibility with existing MT5 installations.
+Start-Journal.cmd enables SQLite online backup at database startup and refreshes journal-latest.db hourly and preserves the first successful snapshot of each UTC day. The first successful backup for each UTC day is retained indefinitely. The journal-latest.db file is refreshed at startup and hourly after integrity verification. Before an update, an independent verified JournalLab-PreUpdate backup is created. Keep these files private. The legacy LuxJournalSync.mq5 filename is retained for compatibility with existing MT5 installations.
 
 Default backup location:
 
@@ -399,7 +399,7 @@ Stop the server and verify port 3000 is free. Run from the journal root:
 
 ~~~powershell
 if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw "Stop the journal first." }
-$backup = Join-Path $env:USERPROFILE ("Downloads\FK47-FullBackup-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+$backup = Join-Path $env:USERPROFILE ("Downloads\JournalLab-FullBackup-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
 if (Test-Path $backup) { throw "Backup destination exists." }
 Copy-Item -LiteralPath ".\apps\web\data" -Destination $backup -Recurse
 Get-ChildItem -LiteralPath $backup
@@ -413,7 +413,7 @@ Run from a working installation root after dependencies are installed. Set the s
 
 ~~~powershell
 $source = Read-Host "Enter the full path to the backup .db file"
-$test = Join-Path ([IO.Path]::GetTempPath()) ("FK47-Restore-" + [guid]::NewGuid())
+$test = Join-Path ([IO.Path]::GetTempPath()) ("JournalLab-Restore-" + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $test | Out-Null
 Copy-Item -LiteralPath $source -Destination (Join-Path $test "restored.db")
 Push-Location ".\apps\web"
@@ -488,7 +488,7 @@ Install [Git](https://git-scm.com/download/win) and Node LTS. Clone the active b
 
 ~~~powershell
 git clone --branch feature/mt5-auto-sync https://github.com/ForeignerK47/the-journal-lab.git
-Set-Location fk47-journal
+Set-Location the-journal-lab
 npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm install --frozen-lockfile --package-import-method=copy
 npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm dev
 ~~~
@@ -529,7 +529,7 @@ Remove-Item Env:JOURNAL_LOCAL_BUILD
 
 CI validates Windows and Ubuntu, updater syntax, automated tests, WAL-aware migration, type checking, production build and Windows CMD installation without starting the server. The distribution job packages tracked source and generates SHA-256. These tests do not compile the EA or prove the full live updater path.
 
-Maintainers: use [Actions](https://github.com/ForeignerK47/the-journal-lab/actions) to verify the exact revision, then dispatch FK47 draft release on the development branch with a stable version such as v1.0.0. Review the generated draft, version metadata, ZIP and checksum. Perform local acceptance testing and updater recovery testing before publication. Draft releases are not offered by the stable updater.
+Maintainers: use [Actions](https://github.com/ForeignerK47/the-journal-lab/actions) to verify the exact revision, then dispatch The Journal Lab draft release on the development branch with a stable version such as v1.0.0. Review the generated draft, version metadata, ZIP and checksum. Perform local acceptance testing and updater recovery testing before publication. Draft releases are not offered by the stable updater.
 
 ## 17. Limitations and FAQ
 
