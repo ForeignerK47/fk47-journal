@@ -25,6 +25,17 @@ CREATE TABLE IF NOT EXISTS accounts (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS risk_log (
+ account TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+ minute INTEGER NOT NULL, at INTEGER NOT NULL, first_at INTEGER NOT NULL,
+ balance REAL NOT NULL, equity REAL NOT NULL, high REAL NOT NULL, low REAL NOT NULL,
+ start_balance REAL NOT NULL, start_equity REAL NOT NULL, margin REAL, risk REAL, gap INTEGER NOT NULL, quotes TEXT NOT NULL,
+ PRIMARY KEY(account, minute)
+);
+CREATE TABLE IF NOT EXISTS risk_state (
+ account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+ config TEXT, monitor TEXT, revision INTEGER, full_sync INTEGER, positions TEXT, events TEXT
+);
 CREATE TABLE IF NOT EXISTS executions (
   id TEXT PRIMARY KEY,
   account_id TEXT NOT NULL,

@@ -1,5 +1,7 @@
 # The Journal Lab — MT5 Expert Advisor setup
 
+Version 1.100 adds risk readings. Use SyncSeconds = 1 for the default heartbeat. Existing installations may retain older inputs. See the [risk guide](../../docs/risk-management.md).
+
 Do not use on a funded account until CI passes, the EA compiles, demo reconciliation succeeds and your prop firm permits passive EAs.
 
 ## Install

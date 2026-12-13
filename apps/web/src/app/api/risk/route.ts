@@ -1,0 +1,131 @@
+import { db } from "@/db";
+import { handler, ok, requireValue } from "@/server/api";
+import { mt5Bindings } from "@/server/mt5-connections";
+import { defaults, type Feed, type Reading, type Deal } from "@/lib/risk";
+export const dynamic = "force-dynamic";
+export const GET = handler((req: Request) => {
+  const live = new URL(req.url).searchParams.has("live");
+  return ok(
+    db.$client.transaction(() =>
+      mt5Bindings().flatMap(({ accountId: id, offset, zone }) => {
+        const sql = db.$client;
+        const a = sql
+          .prepare(
+            "select name,currency,initial_balance,snapshot_json from accounts where id=? and archived_at is null",
+          )
+          .get(id) as
+          | {
+              name: string;
+              currency: string;
+              initial_balance: number;
+              snapshot_json: string | null;
+            }
+          | undefined;
+        if (!a) return [];
+        const state = sql.prepare("select * from risk_state where account=?").get(id) as
+          | {
+              config: string;
+              positions: string;
+              events: string;
+              monitor: string | null;
+              revision: number;
+              full_sync: number;
+            }
+          | undefined;
+        const samples = sql
+          .prepare("select * from risk_log where account=? order by minute desc limit ?")
+          .all(id, live ? 2 : 46080)
+          .reverse() as Reading[];
+        const trades = live
+          ? []
+          : (sql
+              .prepare(
+                "select key,symbol,opened_at as openedAt,closed_at as closedAt,quantity,net_pnl as netPnl from trades where account_id=? order by opened_at",
+              )
+              .all(id) as Deal[]);
+        return [
+          {
+            monitor: JSON.parse(state?.monitor || "null"),
+            revision: state?.revision ?? 0,
+            id,
+            offset,
+            brokerZone: zone,
+            name: a.name,
+            currency: a.currency,
+            initial: a.initial_balance,
+            s: JSON.parse(a.snapshot_json || "null"),
+            config: { ...defaults, zone: zone || "UTC", ...JSON.parse(state?.config || "{}") },
+            events: JSON.parse(state?.events || "[]"),
+            first: JSON.parse(state?.positions || "{}"),
+            full: state?.full_sync ?? null,
+            samples,
+            trades,
+          } satisfies Feed,
+        ];
+      }),
+    )(),
+  );
+});
+export const POST = handler(async (req: Request) => {
+  requireValue(
+    (req.headers.get("origin") === new URL(req.url).origin ||
+      (req.headers.get("origin") === "http://127.0.0.1:3000" &&
+        req.headers.get("host") === "127.0.0.1:3000" &&
+        req.headers.get("sec-fetch-site") === "same-origin")) &&
+      req.headers.get("content-type")?.startsWith("application/json"),
+    "Same-origin JSON required.",
+  );
+  const body = await req.json().catch(() => null);
+  requireValue(
+    body?.config && mt5Bindings().some((b) => b.accountId === body.id),
+    "Invalid account.",
+  );
+  const c = body.config as typeof defaults;
+  requireValue(
+    Object.keys(c).length === Object.keys(defaults).length &&
+      Object.entries(defaults).every(([k, v]) => {
+        const x = c[k as keyof typeof defaults];
+        return (
+          typeof x === typeof v &&
+          (typeof x === "number"
+            ? Number.isFinite(x) && x >= 0
+            : typeof x !== "string" || x.length < 2000)
+        );
+      }),
+    "Invalid rules.",
+  );
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: c.zone });
+  } catch {
+    requireValue(false, "Invalid time zone.");
+  }
+  requireValue(
+    c.zone &&
+      c.warn > 0 &&
+      c.warn <= 100 &&
+      c.stale >= 5 &&
+      c.stale <= 300 &&
+      ["Balance", "Equity", "Higher"].includes(c.basis) &&
+      ["Static", "Equity", "End of day"].includes(c.trail) &&
+      [c.from, c.until, c.reset].every((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) &&
+      [c.date, c.expires].every((t) => !t || /^\d{4}-\d\d-\d\d$/.test(t)) &&
+      c.blackout
+        .split("\n")
+        .every(
+          (line) =>
+            !line ||
+            (/^\d{4}-\d\d-\d\d ([01]\d|2[0-3]):[0-5]\d\/\d{4}-\d\d-\d\d ([01]\d|2[0-3]):[0-5]\d$/.test(
+              line,
+            ) &&
+              line.split("/")[0]! < line.split("/")[1]!),
+        ) &&
+      /^[A-Z]{3}$/.test(c.reporting),
+    "Check event windows, limits, reporting currency, reset and session times.",
+  );
+  db.$client
+    .prepare(
+      "insert into risk_state(account,config) values(?,?) on conflict(account) do update set monitor=case when json_extract(config,'$.zone')=json_extract(excluded.config,'$.zone') and json_extract(config,'$.reset')=json_extract(excluded.config,'$.reset') and json_extract(config,'$.basis')=json_extract(excluded.config,'$.basis') then monitor else json_set(monitor,'$.day','','$.base',null) end,config=excluded.config",
+    )
+    .run(body.id, JSON.stringify(c));
+  return ok({ saved: true });
+});

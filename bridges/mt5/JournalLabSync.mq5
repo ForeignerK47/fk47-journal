@@ -1,9 +1,9 @@
 #property strict
-#property version "1.000"
+#property version "1.100"
 #property description "The Journal Lab - read-only MT5 synchronization"
 input string JournalUrl="http://127.0.0.1:3000/api/mt5-sync";
 input string SyncToken="";
-input int SyncSeconds=5;
+input int SyncSeconds=1;
 bool dirty=true;
 string Q(string s)
 {
@@ -14,12 +14,18 @@ string Q(string s)
  StringReplace(s,"\t","\\t");
  return "\""+s+"\"";
 }
+string Cash(ENUM_ORDER_TYPE side,string sym,double vol,double entry,double level)
+{
+ double result=0;
+ if(level<=0 || !OrderCalcProfit(side,sym,vol,entry,level,result)) return "null";
+ return DoubleToString(result,10);
+}
 string Num(double n){return DoubleToString(n,12);}
 int OnInit()
 {
  if(StringLen(SyncToken)<32 || SyncSeconds<1 || JournalUrl!="http://127.0.0.1:3000/api/mt5-sync")
  {Print("Configure local journal URL and token.");return INIT_PARAMETERS_INCORRECT;}
- if(!EventSetTimer(SyncSeconds))return INIT_FAILED;
+ if(!EventSetMillisecondTimer(250))return INIT_FAILED;
  return INIT_SUCCEEDED;
 }
 void OnDeinit(const int reason){EventKillTimer();}
@@ -27,9 +33,15 @@ void OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &
 void OnTimer()
 {
  static datetime last=0;
+ static ulong nextSend=0,retry=0;
+ if(GetTickCount64()<retry)return;
+ ulong nowMs=GetTickCount64();
+ if(nowMs<nextSend && !dirty)return;
+ nextSend=nowMs+(ulong)SyncSeconds*1000;
  static long watermark=0;
  static bool forceFull=true;
  static bool failed=false;
+
  static datetime lastError=0;
 
  if(!TerminalInfoInteger(TERMINAL_CONNECTED))return;
@@ -72,12 +84,26 @@ void OnTimer()
    ",\"fee\":"+Num(fee)+
    ",\"profit\":"+Num(HistoryDealGetDouble(t,DEAL_PROFIT))+"}";
  }
- body+="],\"snapshot\":{\"balance\":"+Num(AccountInfoDouble(ACCOUNT_BALANCE))+",\"equity\":"+Num(AccountInfoDouble(ACCOUNT_EQUITY))+",\"positions\":[";
+ body+="],\"snapshot\":{\"balance\":"+Num(AccountInfoDouble(ACCOUNT_BALANCE))+",\"equity\":"+Num(AccountInfoDouble(ACCOUNT_EQUITY))
+ +",\"serverTime\":"+IntegerToString(TimeTradeServer())+
+ ",\"floating\":"+Num(AccountInfoDouble(ACCOUNT_PROFIT))+
+ ",\"margin\":"+Num(AccountInfoDouble(ACCOUNT_MARGIN))+
+ ",\"free\":"+Num(AccountInfoDouble(ACCOUNT_MARGIN_FREE))+
+ ",\"leverage\":"+IntegerToString(AccountInfoInteger(ACCOUNT_LEVERAGE))+
+ ",\"call\":"+Num(AccountInfoDouble(ACCOUNT_MARGIN_SO_CALL))+
+ ",\"stopOut\":"+Num(AccountInfoDouble(ACCOUNT_MARGIN_SO_SO))+
+ ",\"mode\":"+IntegerToString(AccountInfoInteger(ACCOUNT_MARGIN_SO_MODE))+
+ ",\"positions\":[";
  int total=PositionsTotal();
  for(int i=0;i<total;i++)
  {
   if(PositionGetTicket(i)==0)return;
   if(i>0)body+=",";
+  string sym=PositionGetString(POSITION_SYMBOL);
+  double vol=PositionGetDouble(POSITION_VOLUME),price=PositionGetDouble(POSITION_PRICE_CURRENT),entry=PositionGetDouble(POSITION_PRICE_OPEN);
+  double tick=SymbolInfoDouble(sym,SYMBOL_TRADE_TICK_SIZE),unit=SymbolInfoDouble(sym,SYMBOL_TRADE_TICK_VALUE_LOSS),margin=0;
+  ENUM_ORDER_TYPE side=PositionGetInteger(POSITION_TYPE)==POSITION_TYPE_BUY?ORDER_TYPE_BUY:ORDER_TYPE_SELL;
+  bool hasMargin=OrderCalcMargin(side,sym,vol,price,margin);
   body+="{\"id\":"+Q(IntegerToString(PositionGetInteger(POSITION_IDENTIFIER)))+
    ",\"symbol\":"+Q(PositionGetString(POSITION_SYMBOL))+
    ",\"side\":"+Q(PositionGetInteger(POSITION_TYPE)==POSITION_TYPE_BUY?"buy":"sell")+
@@ -85,6 +111,17 @@ void OnTimer()
    ",\"entry\":"+Num(PositionGetDouble(POSITION_PRICE_OPEN))+
    ",\"sl\":"+Num(PositionGetDouble(POSITION_SL))+
    ",\"tp\":"+Num(PositionGetDouble(POSITION_TP))+
+   ",\"price\":"+Num(price)+
+   ",\"age\":"+IntegerToString(TimeTradeServer()-PositionGetInteger(POSITION_TIME))+
+   ",\"quoteAge\":"+IntegerToString(TimeTradeServer()-SymbolInfoInteger(sym,SYMBOL_TIME))+
+   ",\"perUnit\":"+(tick>0 && unit>0?Num(unit/tick):"null")+
+   ",\"point\":"+Num(SymbolInfoDouble(sym,SYMBOL_POINT))+
+   ",\"step\":"+Num(SymbolInfoDouble(sym,SYMBOL_VOLUME_STEP))+
+   ",\"minLot\":"+Num(SymbolInfoDouble(sym,SYMBOL_VOLUME_MIN))+
+   ",\"maxLot\":"+Num(SymbolInfoDouble(sym,SYMBOL_VOLUME_MAX))+
+   ",\"lotMargin\":"+(hasMargin && vol>0?Num(margin/vol):"null")+
+   ",\"slCash\":"+Cash(side,sym,vol,entry,PositionGetDouble(POSITION_SL))+
+   ",\"tpCash\":"+Cash(side,sym,vol,entry,PositionGetDouble(POSITION_TP))+
    ",\"profit\":"+Num(PositionGetDouble(POSITION_PROFIT))+"}";
  }
  if(PositionsTotal()!=total)return;
@@ -97,5 +134,5 @@ void OnTimer()
  ResetLastError();
  int status=WebRequest("POST",JournalUrl,"Content-Type: application/json\r\nAuthorization: Bearer "+SyncToken+"\r\n",5000,data,response,headers);
  if(status==200){if(full || delta){dirty=false;watermark=nextWatermark;}if(full){forceFull=false;last=TimeLocal();}if(failed || full || count>0)Print("Journal sync OK: ",count," deals");failed=false;}
- else {dirty=true;forceFull=true;if(!failed || TimeLocal()-lastError>=60){Print("Journal sync failed: HTTP ",status," MT5 error ",GetLastError());lastError=TimeLocal();}failed=true;}
+ else {retry=GetTickCount64()+5000;dirty=true;forceFull=true;if(!failed || TimeLocal()-lastError>=60){Print("Journal sync failed: HTTP ",status," MT5 error ",GetLastError());lastError=TimeLocal();}failed=true;}
 }

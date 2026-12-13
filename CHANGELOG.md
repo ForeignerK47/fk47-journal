@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## v1.1.0 · In development
+
+- Monitor live MT5 balances, equity, limits, open positions and margin from Risk management.
+- Review recorded floor breaches, compare accounts, explore scenarios and calculate position sizes.
+- Recompile the read-only JournalLabSync EA version 1.100 for extended metrics and a one-second default heartbeat. Follow the [setup guide](docs/risk-management.md).
+
 ## [The Journal Lab v1.0.4](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.0.4) — 2026-12-13
 
 - Fix a Windows install and update failure on Node.js 25 and 26. The navigation tests now store preferences in their own simulated browser.

@@ -63,24 +63,25 @@ You download The Journal Lab as a ZIP file. Inside are three Windows command fil
 
 ## 2. Features
 
-| Area          | Function                                                             |
-| ------------- | -------------------------------------------------------------------- |
-| Dashboard     | Review trading performance and account-level statistics              |
-| Trades        | Inspect individual trades, execution details and journal annotations |
-| Reports       | Analyze trading performance and patterns                             |
-| Calendar      | Review trading activity by date                                      |
-| Journal       | Maintain daily trading reviews                                       |
-| Notebook      | Keep trading notes                                                   |
-| Playbooks     | Organize trading setups and review adherence                         |
-| Missed trades | Record opportunities not taken                                       |
-| Progress      | Review development over time                                         |
-| Prop firms    | Track funded-account information                                     |
-| Accounts      | Separate trading accounts and monitor MT5 connection status          |
-| Import        | Manual and supported file-based imports                              |
-| Settings      | Configure optional integrations and preferences                      |
-| MT5 EA        | Synchronize buy/sell deals, balance, equity and open positions       |
-| Backups       | Automatic daily and hourly SQLite snapshots                          |
-| Updates       | Stable-release checking and side-by-side migration                   |
+| Area            | Function                                                                             |
+| --------------- | ------------------------------------------------------------------------------------ |
+| Dashboard       | Review trading performance and account-level statistics                              |
+| Risk management | [Monitor MT5 equity, limits, exposure and recorded changes](docs/risk-management.md) |
+| Trades          | Inspect individual trades, execution details and journal annotations                 |
+| Reports         | Analyze trading performance and patterns                                             |
+| Calendar        | Review trading activity by date                                                      |
+| Journal         | Maintain daily trading reviews                                                       |
+| Notebook        | Keep trading notes                                                                   |
+| Playbooks       | Organize trading setups and review adherence                                         |
+| Missed trades   | Record opportunities not taken                                                       |
+| Progress        | Review development over time                                                         |
+| Prop firms      | Track funded-account information                                                     |
+| Accounts        | Separate trading accounts and monitor MT5 connection status                          |
+| Import          | Manual and supported file-based imports                                              |
+| Settings        | Configure optional integrations and preferences                                      |
+| MT5 EA          | Synchronize buy/sell deals, balance, equity and open positions                       |
+| Backups         | Automatic daily and hourly SQLite snapshots                                          |
+| Updates         | Stable-release checking and side-by-side migration                                   |
 
 MT5 is the custom automatic synchronization integration of this fork. Other inherited integrations are not independently certified by The Journal Lab.
 
@@ -286,7 +287,7 @@ Return to MT5. Open a chart by right-clicking a symbol in Market Watch and selec
 | ----------- | ----------------------------------- |
 | JournalUrl  | http://127.0.0.1:3000/api/mt5-sync  |
 | SyncToken   | Your private token from the journal |
-| SyncSeconds | 5 (default)                         |
+| SyncSeconds | 1 (default)                         |
 
 In the EA dialog, allow algorithmic trading in the Common tab, then click OK. Check the Algo Trading button in the main MT5 toolbar and enable it if required. The EA is read-only but still runs as an Expert Advisor.
 
