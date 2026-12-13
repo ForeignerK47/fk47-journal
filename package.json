@@ -1,11 +1,11 @@
 {
-  "name": "fk47-journal-monorepo",
+  "name": "the-journal-lab-monorepo",
   "private": true,
-  "description": "FK47 Journal: local-first trading journal with MT5 synchronization and analytics.",
+  "description": "The Journal Lab: local-first trading journal with MT5 synchronization and analytics.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ForeignerK47/fk47-journal.git"
+    "url": "git+https://github.com/ForeignerK47/the-journal-lab.git"
   },
   "engines": {
     "node": ">=22"
