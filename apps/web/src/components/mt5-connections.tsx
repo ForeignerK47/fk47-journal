@@ -3,40 +3,155 @@ import { useEffect, useState } from "react";
 import { postJson, useApi } from "@/lib/use-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-type Connection = {accountId:string; name:string; login:string; server:string; lastSyncAt:string|null; archivedAt:string|null; levels?:{id:string;symbol:string;sl:number;tp:number;observedAt:string}[]};
-export function Mt5Connections({onChange}:{onChange:()=>void}) {
- const {data,refresh,error:readError}=useApi<{connections:Connection[]}>("/api/mt5-connections");
- const [now,setNow]=useState(Date.now);
- useEffect(()=>{const timer=setInterval(()=>{setNow(Date.now());refresh();},5000);return ()=>clearInterval(timer);},[refresh]);
- const [token,setToken]=useState("");
- const [error,setError]=useState("");
- const [busy,setBusy]=useState(false);
- const [form,setForm]=useState({name:"",login:"",server:"",currency:"USD",offset:"",zone:""});
- async function act(body:Record<string,unknown>) {
-  setBusy(true);setError("");setToken("");
-  try {const result=await postJson<{token?:string}>("/api/mt5-connections",body);
-   setToken(result.token??"");refresh();onChange();
-  } catch(e){setError(e instanceof Error?e.message:"Connection failed");}
-  finally{setBusy(false);}
- }
- return <section className="m-4 space-y-3 rounded-lg border p-4">
-  <h2 className="font-semibold">MetaTrader 5 automatic sync</h2>
-  <p className="text-sm text-muted-foreground">Create a dedicated account, then paste its token into the The Journal Lab MT5 EA (JournalLabSync.mq5). Confirm your broker server time offset before connecting.</p>
-  <form className="grid gap-2 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();void act({...form,action:"create",offset:Number(form.offset)});}}>
-   {(["name","login","server","currency","offset","zone"] as const).map(key=><label key={key} className="text-sm">
-    {{name:"Account name",login:"MT5 account number",server:"MT5 server",currency:"Account currency",offset:"Broker UTC offset (minutes)",zone:"Broker IANA timezone (optional)"}[key]}
-    <Input required={key!=="zone"} value={form[key]} onChange={e=>setForm({...form,[key]:e.target.value})}/>
-   </label>)}
-   <Button type="submit" disabled={busy}>Create MT5 connection</Button>
-  </form>
-  {readError&&<p role="alert">Unable to refresh MT5 status: {readError}</p>}
-  {error&&<p role="alert">{error}</p>}
-  {token&&<div className="space-y-2"><p>Copy this token now. It cannot be retrieved later.</p><Input readOnly value={token}/><Button onClick={()=>void navigator.clipboard.writeText(token)}>Copy token</Button><Button variant="outline" onClick={()=>setToken("")}>Hide token</Button></div>}
-  {data?.connections.map(c=><div key={c.accountId} className="flex flex-wrap items-center gap-2 border-t pt-2">
-   <div className="flex-1"><p>{c.name} · {c.login} · {c.server}</p><p className="text-xs">{c.archivedAt?"Archived":c.lastSyncAt?(now-Date.parse(c.lastSyncAt)<30000?"Connected":now-Date.parse(c.lastSyncAt)<120000?"Sync delayed":"Offline")+" · Last sync: "+new Date(c.lastSyncAt).toLocaleString():"Waiting for first sync"}</p></div>
-   <details className="w-full"><summary>Observed SL/TP history (latest 100)</summary>{c.levels?.map((p,i)=><p key={i} className="text-xs">{new Date(p.observedAt).toLocaleString()} · {p.symbol} · #{p.id} · SL {p.sl || "unset"} · TP {p.tp || "unset"}</p>)}</details>
-   <Button variant="outline" disabled={busy} onClick={()=>{if(confirm("Replace the EA token?"))void act({action:"rotate",accountId:c.accountId});}}>Rotate token</Button>
-   <Button variant="outline" disabled={busy} onClick={()=>{if(confirm("Disconnect MT5? Saved trades remain."))void act({action:"revoke",accountId:c.accountId});}}>Disconnect</Button>
-  </div>)}
- </section>;
+type Connection = {
+  accountId: string;
+  name: string;
+  login: string;
+  server: string;
+  lastSyncAt: string | null;
+  archivedAt: string | null;
+  levels?: { id: string; symbol: string; sl: number; tp: number; observedAt: string }[];
+};
+export function Mt5Connections({ onChange }: { onChange: () => void }) {
+  const {
+    data,
+    refresh,
+    error: readError,
+  } = useApi<{ connections: Connection[] }>("/api/mt5-connections");
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(Date.now());
+      refresh();
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [refresh]);
+  const [token, setToken] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [form, setForm] = useState({
+    name: "",
+    login: "",
+    server: "",
+    currency: "USD",
+    offset: "",
+    zone: "",
+  });
+  async function act(body: Record<string, unknown>) {
+    setBusy(true);
+    setError("");
+    setToken("");
+    try {
+      const result = await postJson<{ token?: string }>("/api/mt5-connections", body);
+      setToken(result.token ?? "");
+      refresh();
+      onChange();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Connection failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="m-4 space-y-3 rounded-lg border p-4">
+      <h2 className="font-semibold">MetaTrader 5 automatic sync</h2>
+      <p className="text-sm text-muted-foreground">
+        Create a dedicated account, then paste its token into the The Journal Lab MT5 EA
+        (JournalLabSync.mq5). Confirm your broker server time offset before connecting.
+      </p>
+      <form
+        className="grid gap-2 sm:grid-cols-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void act({ ...form, action: "create", offset: Number(form.offset) });
+        }}
+      >
+        {(["name", "login", "server", "currency", "offset", "zone"] as const).map((key) => (
+          <label key={key} className="text-sm">
+            {
+              {
+                name: "Account name",
+                login: "MT5 account number",
+                server: "MT5 server",
+                currency: "Account currency",
+                offset: "Broker UTC offset (minutes)",
+                zone: "Broker IANA timezone (optional)",
+              }[key]
+            }
+            <Input
+              required={key !== "zone"}
+              value={form[key]}
+              onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+            />
+          </label>
+        ))}
+        <Button type="submit" disabled={busy}>
+          Create MT5 connection
+        </Button>
+      </form>
+      {readError && <p role="alert">Unable to refresh MT5 status: {readError}</p>}
+      {error && <p role="alert">{error}</p>}
+      {token && (
+        <div className="space-y-2">
+          <p>Copy this token now. It cannot be retrieved later.</p>
+          <Input readOnly value={token} />
+          <Button onClick={() => void navigator.clipboard.writeText(token)}>Copy token</Button>
+          <Button variant="outline" onClick={() => setToken("")}>
+            Hide token
+          </Button>
+        </div>
+      )}
+      {data?.connections.map((c) => (
+        <div key={c.accountId} className="flex flex-wrap items-center gap-2 border-t pt-2">
+          <div className="flex-1">
+            <p>
+              {c.name} · {c.login} · {c.server}
+            </p>
+            <p className="text-xs">
+              {c.archivedAt
+                ? "Archived"
+                : c.lastSyncAt
+                  ? (now - Date.parse(c.lastSyncAt) < 30000
+                      ? "Connected"
+                      : now - Date.parse(c.lastSyncAt) < 120000
+                        ? "Sync delayed"
+                        : "Offline") +
+                    " · Last sync: " +
+                    new Date(c.lastSyncAt).toLocaleString()
+                  : "Waiting for first sync"}
+            </p>
+          </div>
+          <details className="w-full">
+            <summary>Observed SL/TP history (latest 100)</summary>
+            {c.levels?.map((p, i) => (
+              <p key={i} className="text-xs">
+                {new Date(p.observedAt).toLocaleString()} · {p.symbol} · #{p.id} · SL{" "}
+                {p.sl || "unset"} · TP {p.tp || "unset"}
+              </p>
+            ))}
+          </details>
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => {
+              if (confirm("Replace the EA token?"))
+                void act({ action: "rotate", accountId: c.accountId });
+            }}
+          >
+            Rotate token
+          </Button>
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => {
+              if (confirm("Disconnect MT5? Saved trades remain."))
+                void act({ action: "revoke", accountId: c.accountId });
+            }}
+          >
+            Disconnect
+          </Button>
+        </div>
+      ))}
+    </section>
+  );
 }

@@ -3,9 +3,11 @@
 Do not use on a funded account until CI passes, the EA compiles, demo reconciliation succeeds and your prop firm permits passive EAs.
 
 ## Install
+
 Follow the [main installation guide](../../README.md#5-installation-from-scratch). Use a verified stable release when available, or a validated development artifact for testing. Extract to a new permanent local folder. Install Node.js 22 or newer separately if needed (Node 24 is used in CI). Double-click Install-Journal.cmd without administrator privileges. It installs pinned pnpm dependencies using copy mode, runs tests and type checking, builds and starts the journal. Developer Mode is not required for the local build. Do not bypass failed validation. For later sessions double-click Start-Journal.cmd. Keep its window open; the server listens only on 127.0.0.1:3000. Do not delete or replace the folder containing your database. Back up the journal before updates.
 
 ## Connect a demo MT5 account
+
 1. Open Accounts in the journal and create an MT5 connection using exact login, server and currency. Set the broker's historical IANA timezone if known, otherwise use its fixed UTC offset. Never substitute your own local timezone for broker time.
 2. Copy the one-time token privately.
 3. In MT5 select File > Open Data Folder. Copy JournalLabSync.mq5 from this directory into MQL5/Experts.
@@ -16,7 +18,9 @@ Follow the [main installation guide](../../README.md#5-installation-from-scratch
 8. Repeat with a separate running terminal and unique token for each account. Disconnect or rotate tokens in the journal as needed.
 
 ## Limits
+
 Incremental updates with hourly full reconciliation; 20,000-deal full-history limit; ambiguous DST times rejected; observed SL/TP history can miss changes between snapshots; no separate balance-only adjustments in trade P&L; broker-truncated or corrected history requires manual reconciliation. Reversal fees are allocated pro rata. No compiled EA is included. The CMD source distribution requires Node.js and internet access for initial dependency installation. Never commit tokens or personal trading data.
 
 ## Local backups and updates
+
 The launcher enables a SQLite online backup at startup and refreshes journal-latest.db hourly and preserves the first successful snapshot of each UTC day. The Windows launcher defaults to %USERPROFILE%/Downloads/TradingJournalBackups, with a separate subfolder for each installation path. Backups are retained indefinitely; keep them private and periodically copy them to another disk. Close the server before double-clicking Update-Journal.cmd, or use Settings → About on a versioned stable installation (sidebar in v1.0.0). The updater checks stable releases, verifies SHA-256 and package version, builds separately, creates an independent pre-update backup and migrates using a WAL-aware SQLite snapshot. The Windows v1.0.0 → v1.0.1 upgrade was locally verified; future versions still require acceptance testing. The old installation remains intact. Use only one installation at a time; later trades in the new copy will not appear in the old copy. Custom data directories require manual migration. EA updates still require manual copy and compilation.
