@@ -79,7 +79,7 @@ it("shows safe GitHub status messages without returning a response body", async 
   );
   try {
     const { GET } = await import("../src/app/api/journal-update/route");
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/journal-update"));
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({ error: "GitHub API rate limit reached. Try again later." });
   } finally {

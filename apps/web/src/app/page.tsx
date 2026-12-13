@@ -43,7 +43,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { HelpHint, Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { postJson, useApi } from "@/lib/use-api";
 import type { CalendarPnlPoint } from "@/lib/calendar-insights";
-import { cn, fmtDuration, fmtMoney, fmtNumber, fmtPercent } from "@/lib/utils";
+import { cn, fmtCount, fmtDuration, fmtMoney, fmtNumber, fmtPercent } from "@/lib/utils";
 
 interface Bucket {
   key: string;
@@ -153,7 +153,8 @@ function DashboardContent({
               <CardTitle>All accounts</CardTitle>
             </CardHeader>
             <CardContent className="text-sm">
-              {closed} closed trades · {closed ? fmtPercent(wins / closed) : "–"} trade win rate
+              {fmtCount(closed, "closed trade")} · {closed ? fmtPercent(wins / closed) : "–"} trade
+              win rate
             </CardContent>
           </Card>
           {data.currencyGroups.map((group) => (
@@ -168,8 +169,8 @@ function DashboardContent({
                   className="text-2xl font-semibold"
                 />
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {group.metrics.closedTrades} closed trades · {fmtPercent(group.metrics.winRate)}{" "}
-                  trade win rate
+                  {fmtCount(group.metrics.closedTrades, "closed trade")} ·{" "}
+                  {fmtPercent(group.metrics.winRate)} trade win rate
                 </p>
               </CardContent>
             </Card>
@@ -258,7 +259,7 @@ function DashboardContent({
                     </div>
                   )}
                   <div className="mt-1 text-xs text-muted-foreground">
-                    {m.closedTrades} closed trades ·{" "}
+                    {fmtCount(m.closedTrades, "closed trade")} ·{" "}
                     <MonetaryValue>{fmtMoney(m.fees, currency)}</MonetaryValue> fees
                   </div>
                 </CardContent>
@@ -329,7 +330,9 @@ function DashboardContent({
                 />
                 <CardContent className="flex items-center justify-between gap-2">
                   <Gauge value={m.dayWinRate} label="Day win rate" />
-                  <div className="text-xs text-muted-foreground">{m.tradingDays} days</div>
+                  <div className="text-xs text-muted-foreground">
+                    {fmtCount(m.tradingDays, "day")}
+                  </div>
                 </CardContent>
               </Card>
             ),

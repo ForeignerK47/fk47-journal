@@ -91,3 +91,17 @@ export async function latestRevision() {
     });
   return pending;
 }
+
+// Only packaged CI artifacts have a revision without a stable release tag.
+export function buildLabel(root: string | undefined) {
+  if (!root) return "Unversioned installation";
+  const version = installedRevision(root);
+  if (version) return version;
+  try {
+    const revision = readFileSync(join(root, "JOURNAL_REVISION"), "utf8").trim();
+    if (/^[a-f0-9]{40}$/i.test(revision)) return "Development build (" + revision.slice(0, 7) + ")";
+  } catch {
+    /* A source checkout may have no revision file. */
+  }
+  return "Unversioned installation";
+}

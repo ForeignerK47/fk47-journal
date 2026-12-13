@@ -1,8 +1,10 @@
 "use client";
+import { useApi } from "@/lib/use-api";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "./ui/button";
 type Version = { current: string | null; latest: string; available: boolean; supported: boolean };
 export function JournalUpdate() {
+  const { data: build } = useApi<{ label: string }>("/api/journal-update?local=1");
   const [version, setVersion] = useState<Version | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -30,7 +32,9 @@ export function JournalUpdate() {
         setVersion(data);
         setMessage(
           !data.supported
-            ? "Use a validated CMD ZIP and Start-Journal.cmd."
+            ? data.current
+              ? "For automatic updates, open Start-Journal.cmd on Windows."
+              : "Automatic updates require a versioned stable release. This build can only check for updates."
             : data.available
               ? "Stable update available."
               : "Up to date.",
@@ -49,7 +53,7 @@ export function JournalUpdate() {
   }, []);
   return (
     <div className="space-y-1">
-      {version?.current && <p>Installed: {version.current}</p>}
+      {(build?.label || version?.current) && <p>Installed: {build?.label ?? version?.current}</p>}
       {version?.latest && <p>Latest stable: {version.latest}</p>}
       <Button variant="outline" size="sm" disabled={busy} onClick={() => void run(false)}>
         {busy ? "Please wait…" : "Check for updates"}

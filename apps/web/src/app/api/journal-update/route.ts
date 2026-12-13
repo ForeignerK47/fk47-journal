@@ -1,5 +1,6 @@
 import { bad, handler, ok, requireValue } from "@/server/api";
 import {
+  buildLabel,
   UpdateCheckError,
   installedRevision,
   latestRevision,
@@ -8,8 +9,10 @@ import {
 } from "@/server/journal-update";
 import { writeFileSync } from "node:fs";
 export const dynamic = "force-dynamic";
-export const GET = handler(async () => {
+export const GET = handler(async (request: Request) => {
   const root = process.env.JOURNAL_INSTALL_ROOT;
+  if (new URL(request.url).searchParams.get("local") === "1")
+    return ok({ label: buildLabel(root) });
   const current = root ? installedRevision(root) : null;
   let latest;
   try {
@@ -22,7 +25,7 @@ export const GET = handler(async () => {
     current,
     latest,
     available: !!current && newerVersion(current, latest),
-    supported: !!current && !!process.env.JOURNAL_UPDATE_REQUEST,
+    supported: process.platform === "win32" && !!current && !!process.env.JOURNAL_UPDATE_REQUEST,
   });
 });
 export const POST = handler(async (request: Request) => {

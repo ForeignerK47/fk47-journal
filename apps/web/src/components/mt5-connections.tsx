@@ -1,4 +1,5 @@
 "use client";
+import { fmtSyncTime } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import { postJson, useApi } from "@/lib/use-api";
 import { Button } from "@/components/ui/button";
@@ -117,7 +118,7 @@ export function Mt5Connections({ onChange }: { onChange: () => void }) {
                         ? "Sync delayed"
                         : "Offline") +
                     " · Last sync: " +
-                    new Date(c.lastSyncAt).toLocaleString()
+                    fmtSyncTime(c.lastSyncAt)
                   : "Waiting for first sync"}
             </p>
           </div>
@@ -125,8 +126,8 @@ export function Mt5Connections({ onChange }: { onChange: () => void }) {
             <summary>Observed SL/TP history (latest 100)</summary>
             {c.levels?.map((p, i) => (
               <p key={i} className="text-xs">
-                {new Date(p.observedAt).toLocaleString()} · {p.symbol} · #{p.id} · SL{" "}
-                {p.sl || "unset"} · TP {p.tp || "unset"}
+                {fmtSyncTime(p.observedAt)} · {p.symbol} · #{p.id} · SL {p.sl || "unset"} · TP{" "}
+                {p.tp || "unset"}
               </p>
             ))}
           </details>

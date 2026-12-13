@@ -24,7 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { postJson, useApi } from "@/lib/use-api";
-import { fmtMoney } from "@/lib/utils";
+import { fmtCount, fmtMoney, fmtSyncTime } from "@/lib/utils";
 import { MonetaryValue, MonetaryField } from "@/components/privacy";
 
 interface AccountRow {
@@ -185,8 +185,8 @@ function Accounts() {
                     <MonetaryValue>{fmtMoney(account.snapshot.equity)}</MonetaryValue>
                   </span>
                   <span className="ml-2 text-xs text-muted-foreground">
-                    {account.snapshot.positions.length} open positions · synced{" "}
-                    {account.lastSyncAt?.slice(0, 16).replace("T", " ")}
+                    {fmtCount(account.snapshot.positions.length, "open position")} · Snapshot
+                    updated {fmtSyncTime(account.lastSyncAt)}
                   </span>
                 </div>
               )}
