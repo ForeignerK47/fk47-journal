@@ -14,7 +14,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
 </div>
 
-> **Release status:** This repository is under development. A successful CI build is not proof of a fully tested live update. Use the Releases page to check whether a stable version has actually been published. Test on a demo account before relying on MT5 synchronization on a live or funded account.
+> **Release status:** Stable v1.0.1 is published. The Windows v1.0.0 → v1.0.1 one-click upgrade was locally verified with existing trades, MT5 reconnection, backup restoration and restart persistence. This is not a guarantee for every installation or broker. Test on a demo account before relying on MT5 synchronization on a live or funded account.
 
 ## Contents
 
@@ -250,7 +250,7 @@ Open your broker's MT5 desktop application and sign into your demo trading accou
 bridges\mt5\JournalLabSync.mq5
 ~~~
 
-into that Experts folder. To copy it, select the file, press Ctrl+C, switch to the Experts folder and press Ctrl+V. Do not move or delete the original file. The legacy EA filename is retained for compatibility.
+into that Experts folder. To copy it, select the file, press Ctrl+C, switch to the Experts folder and press Ctrl+V. Do not move or delete the original file.
 
 ### 7.4 Compile
 
@@ -339,7 +339,7 @@ Advanced environment settings are documented in [.env.example](.env.example). Cu
 
 For a versioned stable installation launched with Start-Journal.cmd:
 
-1. Open the sidebar and click Check for updates.
+1. Open Settings → About and click Check for updates (v1.0.1 and later). In v1.0.0, the button is in the sidebar.
 2. Review installed and latest stable version.
 3. If a newer version is available, save your work and click Install update.
 4. Follow the CMD window. The server will stop for migration.
@@ -347,7 +347,7 @@ For a versioned stable installation launched with Start-Journal.cmd:
 6. The new launcher is requested to start after migration.
 7. Verify the new journal before removing the old installation.
 
-The original folder and its database are kept. If the update fails, you can stop the new copy and open Start-Journal.cmd in the old folder. This is a side-by-side update, not an in-place overwrite. Do not run both copies simultaneously. Full live one-click acceptance testing is a release requirement and must not be inferred from passing CI alone.
+The original folder and its database are kept. If the update fails, you can stop the new copy and open Start-Journal.cmd in the old folder. This is a side-by-side update, not an in-place overwrite. Do not run both copies simultaneously. The v1.0.0 → v1.0.1 upgrade passed local Windows acceptance testing. Future upgrades still require validation; passing CI alone is insufficient.
 
 ### 11.2 Manual CMD update
 
@@ -431,7 +431,7 @@ Start only the restored installation and verify account settings, trades, P&L an
 
 ## 13. Moving or uninstalling
 
-To move or rename the installation, stop the server, make a full backup, move the folder and rerun Install-Journal.cmd if dependencies contain stale paths. Automatic backup identity may change.
+To move or rename the installation, stop the server, make a full backup, move the installation root (the folder containing Start-Journal.cmd) to a new unused location, and rerun Install-Journal.cmd to repair dependency paths. For example, Downloads\\The Journal Lab can be the installation root without an extra wrapper folder. Verify trades, MT5 reconnection and a fresh external backup before removing the previous copy. Automatic backup identity may change. Future updates still create separate versioned folders.
 
 To uninstall, stop the server, remove the EA from its MT5 chart if no longer needed, preserve the data and external backups, then delete only the intended installation folder through File Explorer. Node.js can be removed separately from Windows Settings > Apps if no other software needs it. Removing the journal does not remove your broker's MT5 history.
 
@@ -527,7 +527,7 @@ npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm build
 Remove-Item Env:JOURNAL_LOCAL_BUILD
 ~~~
 
-CI validates Windows and Ubuntu, updater syntax, automated tests, WAL-aware migration, type checking, production build and Windows CMD installation without starting the server. The distribution job packages tracked source and generates SHA-256. These tests do not compile the EA or prove the full live updater path.
+CI validates Windows and Ubuntu, updater syntax, automated tests, WAL-aware migration, type checking, production build and Windows CMD installation without starting the server. The distribution job packages tracked source and generates SHA-256. These tests do not compile the EA or prove the full live updater path. Local Windows acceptance of v1.0.1 separately verified the one-click upgrade from v1.0.0, existing trade totals, MT5 heartbeat, relocation, SQLite backup restoration and restart. Newly executed trades after the upgrade and failure recovery were not part of that live test.
 
 Maintainers: use [Actions](https://github.com/ForeignerK47/the-journal-lab/actions) to verify the exact revision, then dispatch The Journal Lab draft release on the development branch with a stable version such as v1.0.0. Review the generated draft, version metadata, ZIP and checksum. Perform local acceptance testing and updater recovery testing before publication. Draft releases are not offered by the stable updater.
 
