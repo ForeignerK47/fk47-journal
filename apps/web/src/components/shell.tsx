@@ -25,7 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-function FK47Mark({ className }: { className?: string }) { return <img src="/fk47.svg" alt="" className={className} />; }
+function JournalLabMark({ className }: { className?: string }) { return <img src="/fk47.svg" alt="" className={className} />; }
 import { JournalUpdate } from "./journal-update";
 import { PrivacyToggle } from "./privacy";
 import { ThemeToggle } from "./theme";
@@ -216,9 +216,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
               aria-describedby={undefined}
             >
               <div className="flex h-14 shrink-0 items-center gap-2.5 border-b px-4">
-                <FK47Mark className="h-[18px] w-5" />
+                <JournalLabMark className="h-[18px] w-5" />
                 <DialogPrimitive.Title className="text-sm font-semibold">
-                  FK47 Journal
+                  The Journal Lab
                 </DialogPrimitive.Title>
                 <DialogPrimitive.Close asChild>
                   <Button
@@ -243,8 +243,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
           href="/"
           className="mr-auto flex min-w-0 items-center gap-2 text-sm font-semibold tracking-tight"
         >
-          <FK47Mark className="hidden h-4 w-[18px] shrink-0 min-[380px]:block" />
-          <span className="truncate">FK47 Journal</span>
+          <JournalLabMark className="hidden h-4 w-[18px] shrink-0 min-[380px]:block" />
+          <span className="truncate">The Journal Lab</span>
         </Link>
         <PrivacyToggle compact />
         <ThemeToggle iconOnly />
@@ -256,9 +256,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
       >
         <div className="journal-sidebar-header relative flex h-14 shrink-0 items-center border-b">
           <Link href="/" className="journal-sidebar-home flex h-full min-w-0 items-center gap-2.5">
-            <FK47Mark className="h-[18px] w-5 shrink-0" />
+            <JournalLabMark className="h-[18px] w-5 shrink-0" />
             <span className="journal-sidebar-brand-label text-sm font-semibold tracking-tight">
-              FK47 Journal
+              The Journal Lab
             </span>
           </Link>
           <Button
