@@ -4,13 +4,13 @@
   <p><strong>Your trades. Your data. Your journal.</strong></p>
   <p>Open-source, local-first trading journal with automatic MetaTrader 5 synchronization, trade analytics, performance review and SQLite backups.</p>
   <p>
-    <a href="https://github.com/ForeignerK47/fk47-journal/releases">Downloads</a> ·
+    <a href="https://github.com/ForeignerK47/the-journal-lab/releases">Downloads</a> ·
     <a href="#5-installation-from-scratch">Installation</a> ·
     <a href="#7-connect-metatrader-5">MT5 setup</a> ·
     <a href="#11-updating-the-journal">Updates</a> ·
     <a href="#14-troubleshooting">Troubleshooting</a>
   </p>
-  <a href="https://github.com/ForeignerK47/fk47-journal/actions/workflows/mt5-validation.yml"><img src="https://github.com/ForeignerK47/fk47-journal/actions/workflows/mt5-validation.yml/badge.svg?branch=feature%2Fmt5-auto-sync" alt="Validation workflow" /></a>
+  <a href="https://github.com/ForeignerK47/the-journal-lab/actions/workflows/mt5-validation.yml"><img src="https://github.com/ForeignerK47/the-journal-lab/actions/workflows/mt5-validation.yml/badge.svg?branch=feature%2Fmt5-auto-sync" alt="Validation workflow" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
 </div>
 
@@ -140,12 +140,12 @@ Node must report version 22 or newer. Use npm.cmd rather than npm in PowerShell 
 
 ### 5.2 Download the journal
 
-Open [The Journal Lab Releases](https://github.com/ForeignerK47/fk47-journal/releases) in your browser. Find the latest published stable release, scroll down to Assets and expand it if necessary. Click each of the two filenames below. Wait for both downloads to finish. Do not select GitHub's automatically generated Source code (zip), because it may not contain the installed-version file.
+Open [The Journal Lab Releases](https://github.com/ForeignerK47/the-journal-lab/releases) in your browser. Find the latest published stable release, scroll down to Assets and expand it if necessary. Click each of the two filenames below. Wait for both downloads to finish. Do not select GitHub's automatically generated Source code (zip), because it may not contain the installed-version file.
 
 - FK47-Journal.zip
 - FK47-Journal.zip.sha256
 
-If no stable release exists, do not assume a version has been published. Developers and testers may obtain a development artifact from a successful [MT5 validation run](https://github.com/ForeignerK47/fk47-journal/actions/workflows/mt5-validation.yml). GitHub Actions artifacts are outer ZIP containers; extract them first to obtain the inner distribution ZIP and checksum. Development artifacts are not stable releases and may lack version metadata required by the in-app updater.
+If no stable release exists, do not assume a version has been published. Developers and testers may obtain a development artifact from a successful [MT5 validation run](https://github.com/ForeignerK47/the-journal-lab/actions/workflows/mt5-validation.yml). GitHub Actions artifacts are outer ZIP containers; extract them first to obtain the inner distribution ZIP and checksum. Development artifacts are not stable releases and may lack version metadata required by the in-app updater.
 
 ### 5.3 Verify the download
 
@@ -487,7 +487,7 @@ The supplied Update-Journal.cmd uses process-scoped RemoteSigned and unblocks it
 Install [Git](https://git-scm.com/download/win) and Node LTS. Clone the active branch:
 
 ~~~powershell
-git clone --branch feature/mt5-auto-sync https://github.com/ForeignerK47/fk47-journal.git
+git clone --branch feature/mt5-auto-sync https://github.com/ForeignerK47/the-journal-lab.git
 Set-Location fk47-journal
 npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm install --frozen-lockfile --package-import-method=copy
 npm.cmd exec --yes --package=pnpm@11.0.8 -- pnpm dev
@@ -529,7 +529,7 @@ Remove-Item Env:JOURNAL_LOCAL_BUILD
 
 CI validates Windows and Ubuntu, updater syntax, automated tests, WAL-aware migration, type checking, production build and Windows CMD installation without starting the server. The distribution job packages tracked source and generates SHA-256. These tests do not compile the EA or prove the full live updater path.
 
-Maintainers: use [Actions](https://github.com/ForeignerK47/fk47-journal/actions) to verify the exact revision, then dispatch FK47 draft release on the development branch with a stable version such as v1.0.0. Review the generated draft, version metadata, ZIP and checksum. Perform local acceptance testing and updater recovery testing before publication. Draft releases are not offered by the stable updater.
+Maintainers: use [Actions](https://github.com/ForeignerK47/the-journal-lab/actions) to verify the exact revision, then dispatch FK47 draft release on the development branch with a stable version such as v1.0.0. Review the generated draft, version metadata, ZIP and checksum. Perform local acceptance testing and updater recovery testing before publication. Draft releases are not offered by the stable updater.
 
 ## 17. Limitations and FAQ
 
@@ -559,14 +559,14 @@ Maintainers: use [Actions](https://github.com/ForeignerK47/fk47-journal/actions)
 
 ## 18. Support and license
 
-For bugs, use [GitHub Issues](https://github.com/ForeignerK47/fk47-journal/issues). Include journal version or commit, Windows and Node versions, steps to reproduce and sanitized error messages. Never attach private databases, tokens or account credentials.
+For bugs, use [GitHub Issues](https://github.com/ForeignerK47/the-journal-lab/issues). Include journal version or commit, Windows and Node versions, steps to reproduce and sanitized error messages. Never attach private databases, tokens or account credentials.
 
 Additional resources:
 
 - [Windows installation and recovery guide](docs/windows-installation.md)
 - [MT5 EA setup](bridges/mt5/README.md)
-- [GitHub releases](https://github.com/ForeignerK47/fk47-journal/releases)
-- [Validation runs](https://github.com/ForeignerK47/fk47-journal/actions)
+- [GitHub releases](https://github.com/ForeignerK47/the-journal-lab/releases)
+- [Validation runs](https://github.com/ForeignerK47/the-journal-lab/actions)
 - [MIT license](LICENSE)
 - [Upstream trademark policy](TRADEMARKS.md)
 - [Original LuxAlgo Trade Journal](https://github.com/LuxAlgo/trade-journal)
