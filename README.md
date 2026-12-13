@@ -14,7 +14,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
 </div>
 
-> **Release status:** Stable v1.0.1 is published. The Windows v1.0.0 → v1.0.1 one-click upgrade was locally verified with existing trades, MT5 reconnection, backup restoration and restart persistence. This is not a guarantee for every installation or broker. Test on a demo account before relying on MT5 synchronization on a live or funded account.
+> **The Journal Lab v1.0.2** · [Download the Windows CMD package and SHA-256 checksum](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.0.2). Back up your journal before upgrading. Verify MT5 synchronization on a demo account before relying on it for a live or funded account.
 
 ## Contents
 
@@ -374,7 +374,7 @@ The v1.0.2 launcher attempts to restart the original journal if its updater retu
 
 Start-Journal.cmd enables SQLite online backup. The journal verifies a snapshot at startup and hourly, refreshes journal-latest.db and retains the first successful snapshot of each UTC day. The updater also saves a separate verified pre-update snapshot. Keep these files private.
 
-In the v1.0.2 candidate, Settings → About shows the last verified backup this session, daily file count and other installation folders when readable. A failed backup triggers an alert and retries every five minutes. Check disk space, write permissions and hard-link support. Retention is manual. Before moving old folders to another disk, identify the active installation and test a restore. Keep the matching encryption key separately protected.
+In v1.0.2, Settings → About shows the last verified backup this session, daily file count and other installation folders when readable. A failed backup triggers an alert and retries every five minutes. Check disk space, write permissions and hard-link support. Retention is manual. Before moving old folders to another disk, identify the active installation and test a restore. Keep the matching encryption key separately protected.
 
 Default backup location:
 
