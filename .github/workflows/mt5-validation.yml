@@ -62,6 +62,10 @@ jobs:
           mkdir -p TradingJournal
           printf "%s\n" "$GITHUB_SHA" > TradingJournal/JOURNAL_REVISION
           zip -q The-Journal-Lab.zip TradingJournal/JOURNAL_REVISION
+          unzip -tq The-Journal-Lab.zip
+          unzip -p The-Journal-Lab.zip TradingJournal/bridges/mt5/JournalLabSync.mq5 > "$RUNNER_TEMP/JournalLabSync.mq5"
+          test -s "$RUNNER_TEMP/JournalLabSync.mq5"
+          cmp bridges/mt5/JournalLabSync.mq5 "$RUNNER_TEMP/JournalLabSync.mq5"
           sha256sum The-Journal-Lab.zip > The-Journal-Lab.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
