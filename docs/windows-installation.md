@@ -1,4 +1,4 @@
-# FK47 Journal — Windows installation and recovery
+# The Journal Lab — Windows installation and recovery
 
 ## A. Prerequisites
 Use Windows 10/11, Node.js LTS 22 or newer, internet access, and MT5 desktop for automatic synchronization. Install Node from nodejs.org, reopen CMD and run node --version and npm.cmd --version. No global pnpm installation is required.
