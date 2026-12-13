@@ -1,5 +1,6 @@
 #property strict
 #property version "1.000"
+#property description "The Journal Lab - read-only MT5 synchronization"
 input string JournalUrl="http://127.0.0.1:3000/api/mt5-sync";
 input string SyncToken="";
 input int SyncSeconds=5;
