@@ -8,7 +8,7 @@ describe("stable updates", () => {
   expect(newerVersion("v1.0.0","v2.0.0-beta")).toBe(false);
  });
  it("requires complete stable assets", () => {
-  const release = { draft:false, prerelease:false, tag_name:"v1.0.0", assets:[{name:"FK47-Journal.zip"},{name:"FK47-Journal.zip.sha256"}] };
+  const release = { draft:false, prerelease:false, tag_name:"v1.0.0", assets:[{name:"The-Journal-Lab.zip"},{name:"The-Journal-Lab.zip.sha256"}] };
   expect(stableVersion(release)).toBe("v1.0.0");
   expect(()=>stableVersion({...release,draft:true})).toThrow();
   expect(()=>stableVersion({...release,prerelease:true})).toThrow();
@@ -18,7 +18,7 @@ describe("stable updates", () => {
 
 it("coalesces simultaneous checks and caches a successful release", async () => {
  vi.resetModules();
- const mock = vi.fn(async () => new Response(JSON.stringify({draft:false,prerelease:false,tag_name:"v1.2.0",assets:[{name:"FK47-Journal.zip"},{name:"FK47-Journal.zip.sha256"}]})));
+ const mock = vi.fn(async () => new Response(JSON.stringify({draft:false,prerelease:false,tag_name:"v1.2.0",assets:[{name:"The-Journal-Lab.zip"},{name:"The-Journal-Lab.zip.sha256"}]})));
  vi.stubGlobal("fetch",mock);
  try {
   const {latestRevision} = await import("../src/server/journal-update");
