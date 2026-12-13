@@ -3,9 +3,13 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Moon, Sun } from "lucide-react";
 import { THEME_KEY, themePreference, type Theme } from "@/lib/theme";
-import { Button } from "./ui/button";
+import { cn } from "@/lib/utils";
 
-const ThemeContext = createContext({ theme: "dark" as Theme, ready: false, toggle: () => {} });
+const ThemeContext = createContext({
+  theme: "dark" as Theme,
+  ready: false,
+  select: (_theme: Theme) => {},
+});
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>("dark");
@@ -28,8 +32,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, []);
-  const toggle = () => {
-    const next = theme === "dark" ? "light" : "dark";
+  const select = (next: Theme) => {
     apply(next);
     try {
       localStorage.setItem(THEME_KEY, next);
@@ -39,7 +42,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   };
   return (
-    <ThemeContext.Provider value={{ theme, ready, toggle }}>
+    <ThemeContext.Provider value={{ theme, ready, select }}>
       {children}
       {error && (
         <p
@@ -53,26 +56,38 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function ThemeToggle({ iconOnly = false }: { iconOnly?: boolean }) {
-  const { theme, ready, toggle } = useContext(ThemeContext);
-  const label = theme === "dark" ? "Switch to light mode" : "Switch to dark mode";
+export function ThemeSwitch({ vertical = false }: { vertical?: boolean }) {
+  const { theme, ready, select } = useContext(ThemeContext);
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size={iconOnly ? "icon" : "sm"}
-      className={
-        iconOnly
-          ? "h-9 w-9 shrink-0 rounded-lg"
-          : "w-full justify-start gap-2 text-muted-foreground hover:text-foreground"
-      }
-      disabled={!ready}
-      onClick={toggle}
-      aria-label={label}
-      title={iconOnly ? label : undefined}
+    <div
+      role="group"
+      aria-label="Theme"
+      className={cn(
+        "relative flex items-center gap-1.5 rounded-md border border-input bg-background p-0.5 shadow-sm after:absolute after:bg-border",
+        vertical
+          ? "w-9 flex-col after:top-1/2 after:h-px after:w-5"
+          : "h-10 w-full after:left-1/2 after:h-5 after:w-px lg:h-8",
+      )}
     >
-      {theme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-      {!iconOnly && (theme === "dark" ? "Light mode" : "Dark mode")}
-    </Button>
+      {(["light", "dark"] as const).map((mode) => {
+        const Icon = mode === "light" ? Sun : Moon;
+        return (
+          <button
+            key={mode}
+            type="button"
+            aria-label={mode === "light" ? "Light mode" : "Dark mode"}
+            aria-pressed={theme === mode}
+            disabled={!ready}
+            onClick={() => select(mode)}
+            className={cn(
+              "grid place-items-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-primary aria-pressed:text-primary-foreground",
+              vertical ? "h-8 w-full" : "h-full flex-1",
+            )}
+          >
+            <Icon aria-hidden="true" className="size-4" />
+          </button>
+        );
+      })}
+    </div>
   );
 }

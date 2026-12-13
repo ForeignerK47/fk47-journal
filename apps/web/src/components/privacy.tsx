@@ -52,24 +52,12 @@ export function PrivacyProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function PrivacyToggle({
-  compact = false,
-  iconOnly = false,
-}: {
-  compact?: boolean;
-  iconOnly?: boolean;
-}) {
+export function PrivacyToggle({ iconOnly = false }: { iconOnly?: boolean }) {
   const { enabled, ready, error, toggle } = useContext(PrivacyContext);
   return (
-    <div className={compact ? "relative shrink-0" : "space-y-2"}>
+    <div className="space-y-2">
       <Button
-        className={
-          iconOnly
-            ? "h-9 w-9 rounded-lg p-0"
-            : compact
-              ? "h-9 gap-1.5 rounded-xl px-2.5 text-xs"
-              : "w-full justify-start gap-2"
-        }
+        className={iconOnly ? "h-9 w-9 rounded-lg p-0" : "w-full justify-start gap-2"}
         size="sm"
         variant={enabled ? "secondary" : "outline"}
         aria-label={`Privacy mode ${enabled ? "on" : "off"}`}
@@ -79,18 +67,11 @@ export function PrivacyToggle({
         title="Hide balances, P&L and trade prices across the journal"
       >
         {enabled ? <EyeOff /> : <Eye />}
-        {!iconOnly && (compact ? "Privacy" : "Privacy mode")}
+        {!iconOnly && "Privacy mode"}
         {!iconOnly && <span className="ml-auto text-xs">{enabled ? "On" : "Off"}</span>}
       </Button>
       {error && (
-        <p
-          role="alert"
-          className={
-            compact
-              ? "absolute right-0 top-full mt-2 w-64 rounded-lg border bg-card p-3 text-xs text-destructive shadow-lg"
-              : "text-xs text-destructive"
-          }
-        >
+        <p role="alert" className="text-xs text-destructive">
           {error}
         </p>
       )}

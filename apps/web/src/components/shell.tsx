@@ -30,7 +30,7 @@ function JournalLabMark({ className }: { className?: string }) {
   return <img src="/journal-lab.svg" alt="" className={className} />;
 }
 import { PrivacyToggle } from "./privacy";
-import { ThemeToggle } from "./theme";
+import { ThemeSwitch } from "./theme";
 import { PageTransition } from "./page-transition";
 import { Button, buttonVariants } from "./ui/button";
 import { HoverHint } from "./ui/tooltip";
@@ -213,8 +213,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </DialogPrimitive.Close>
               </div>
               {navigation()}
-              <div className="space-y-1 border-t p-3">
-                <ThemeToggle />
+              <div className="space-y-2 border-t p-3">
+                <ThemeSwitch />
                 <PrivacyToggle />
               </div>
             </DialogPrimitive.Content>
@@ -227,8 +227,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <JournalLabMark className="hidden h-4 w-[18px] shrink-0 min-[380px]:block" />
           <span className="truncate">The Journal Lab</span>
         </Link>
-        <PrivacyToggle compact />
-        <ThemeToggle iconOnly />
       </header>
       <aside
         className="journal-desktop-sidebar sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-card/50 lg:flex"
@@ -262,8 +260,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
         {navigation(sidebarCollapsed)}
         <div className="journal-sidebar-privacy border-t p-3">
-          <div className="w-full space-y-1">
-            <ThemeToggle iconOnly={sidebarCollapsed} />
+          <div className="w-full space-y-2">
+            <ThemeSwitch vertical={sidebarCollapsed} />
             <PrivacyToggle iconOnly={sidebarCollapsed} />
           </div>
         </div>
