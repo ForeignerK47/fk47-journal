@@ -17,7 +17,7 @@ if (Test-Path $currentFile) {
  if ($current -cnotmatch '^v(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$') { throw 'Invalid installed version.' }
  if ([version]$tag.Substring(1) -le [version]$current.Substring(1)) { throw 'No newer stable version.' }
 }
-foreach ($name in @('FK47-Journal.zip','FK47-Journal.zip.sha256')) {
+foreach ($name in @('The-Journal-Lab.zip','The-Journal-Lab.zip.sha256')) {
  if (@($release.assets | Where-Object { $_.name -ceq $name }).Count -ne 1) { throw 'Missing release asset.' }
 }
 $dest = Join-Path (Split-Path $root -Parent) ("The-Journal-Lab-" + $tag)
@@ -27,10 +27,10 @@ New-Item -ItemType Directory $tmp | Out-Null
 try {
  $zip = Join-Path $tmp 'source.zip'
  $checksum = Join-Path $tmp 'checksum.txt'
- Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/$repo/releases/download/$tag/FK47-Journal.zip" -OutFile $zip
- Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/$repo/releases/download/$tag/FK47-Journal.zip.sha256" -OutFile $checksum
+ Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/$repo/releases/download/$tag/The-Journal-Lab.zip" -OutFile $zip
+ Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/$repo/releases/download/$tag/The-Journal-Lab.zip.sha256" -OutFile $checksum
  $line = (Get-Content -LiteralPath $checksum -Raw).Trim()
- if ($line -notmatch '^([a-fA-F0-9]{64})\s+\*?FK47-Journal\.zip$') { throw 'Invalid checksum file.' }
+ if ($line -notmatch '^([a-fA-F0-9]{64})\s+\*?The-Journal-Lab\.zip$') { throw 'Invalid checksum file.' }
  $expected = $Matches[1]
  if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Release checksum mismatch.' }
  Expand-Archive (Join-Path $tmp 'source.zip') (Join-Path $tmp 'source')
