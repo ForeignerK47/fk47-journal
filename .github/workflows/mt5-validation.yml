@@ -1,5 +1,7 @@
 name: MT5 validation
 on:
+  pull_request:
+    branches: [feature/mt5-auto-sync]
   push:
     branches: [feature/mt5-auto-sync]
   workflow_dispatch:
@@ -39,6 +41,9 @@ jobs:
           if ($errors.Count) { $errors | Out-String | Write-Host; throw 'Updater syntax invalid' }
           node --check Journal-Launcher.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Launcher syntax invalid' }
+      - run: node --test scripts/launcher.test.cjs
+      - run: ./scripts/test-updater.ps1
+        shell: pwsh
       - run: pnpm test
       - name: Validate WAL-aware upgrade snapshot
         working-directory: apps/web

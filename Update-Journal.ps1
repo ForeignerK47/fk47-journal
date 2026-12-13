@@ -7,7 +7,7 @@ if (Get-ChildItem -LiteralPath (Join-Path $root 'apps\web') -Force -File | Where
 if ($env:JOURNAL_DATA_DIR) { throw 'Custom data directory: use a manual backup and update.' }
 $repo = 'ForeignerK47/the-journal-lab'
 $headers = @{ 'User-Agent' = 'JournalLabUpdater' }
-$release = Invoke-RestMethod -Headers $headers -Uri "https://api.github.com/repos/$repo/releases/latest"
+$release = Invoke-RestMethod -TimeoutSec 30 -Headers $headers -Uri "https://api.github.com/repos/$repo/releases/latest"
 $tag = $release.tag_name
 if ($release.draft -ne $false -or $release.prerelease -ne $false -or $tag -cnotmatch '^v(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$') { throw 'No stable release found.' }
 if ($ExpectedRevision -and $ExpectedRevision -cne $tag) { throw 'Release changed; check again.' }
@@ -21,22 +21,27 @@ foreach ($name in @('The-Journal-Lab.zip','The-Journal-Lab.zip.sha256')) {
  if (@($release.assets | Where-Object { $_.name -ceq $name }).Count -ne 1) { throw 'Missing release asset.' }
 }
 $dest = Join-Path (Split-Path $root -Parent) ("The-Journal-Lab-" + $tag)
-if (Test-Path $dest) { throw "Update folder already exists: $dest" }
+if (Test-Path -LiteralPath $dest) { throw "Update folder already exists. Verify the existing installation before retrying: $dest" }
+$owned = $false
+$attempt = [guid]::NewGuid().ToString()
+$stage = Join-Path (Split-Path $root -Parent) (".journal-stage-" + $attempt)
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
 New-Item -ItemType Directory $tmp | Out-Null
 try {
  $zip = Join-Path $tmp 'source.zip'
  $checksum = Join-Path $tmp 'checksum.txt'
- Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/$repo/releases/download/$tag/The-Journal-Lab.zip" -OutFile $zip
- Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/$repo/releases/download/$tag/The-Journal-Lab.zip.sha256" -OutFile $checksum
+ Invoke-WebRequest -TimeoutSec 180 -UseBasicParsing -Uri "https://github.com/$repo/releases/download/$tag/The-Journal-Lab.zip" -OutFile $zip
+ Invoke-WebRequest -TimeoutSec 180 -UseBasicParsing -Uri "https://github.com/$repo/releases/download/$tag/The-Journal-Lab.zip.sha256" -OutFile $checksum
  $line = (Get-Content -LiteralPath $checksum -Raw).Trim()
  if ($line -notmatch '^([a-fA-F0-9]{64})\s+\*?The-Journal-Lab\.zip$') { throw 'Invalid checksum file.' }
  $expected = $Matches[1]
  if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Release checksum mismatch.' }
- Expand-Archive (Join-Path $tmp 'source.zip') (Join-Path $tmp 'source')
- $source = Get-ChildItem (Join-Path $tmp 'source') -Directory | Select-Object -First 1
- Move-Item $source.FullName $dest
- if ((Get-Content -LiteralPath (Join-Path $dest 'JOURNAL_VERSION') -Raw).Trim() -cne $tag) { throw 'Package version mismatch.' }
+ Expand-Archive -LiteralPath $zip -DestinationPath $stage
+ $source = Join-Path $stage 'TradingJournal'
+ if ((Get-Content -LiteralPath (Join-Path $source 'JOURNAL_VERSION') -Raw).Trim() -cne $tag) { throw 'Package version mismatch.' }
+ # Reserve the final path atomically before pnpm creates path-dependent links.
+ [IO.Directory]::Move($source, $dest)
+ $owned = $true
  $data = Join-Path $root 'apps\web\data'
  if (!(Test-Path (Join-Path $data 'journal.db'))) { throw 'Existing database not found; original installation unchanged.' }
  if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw 'Journal restarted during update; stop it and retry.' }
@@ -50,7 +55,7 @@ try {
  } finally { Remove-Item Env:JOURNAL_DATA_DIR -ErrorAction SilentlyContinue }
  if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw 'Journal restarted during build; original retained.' }
  # Preserve an independent, verified pre-update snapshot outside either installation.
- $backupRoot = Join-Path $env:USERPROFILE 'Downloads\TradingJournalBackups'
+ $backupRoot = if ($env:JOURNAL_BACKUP_DIR) { $env:JOURNAL_BACKUP_DIR } else { Join-Path $env:USERPROFILE 'Downloads\TradingJournalBackups' }
  New-Item -ItemType Directory -Force -Path $backupRoot | Out-Null
  $preUpdate = Join-Path $backupRoot ("JournalLab-PreUpdate-" + [guid]::NewGuid().ToString() + ".db")
  & node (Join-Path $root 'apps\web\upgrade-snapshot.cjs') (Join-Path $data 'journal.db') $preUpdate
@@ -71,4 +76,21 @@ try {
  Write-Host "Original installation retained at $root. New installation: $dest"
  Write-Host 'Migration complete. Start only the new installation using Start-Journal.cmd.'
  if ($StartAfter) { Start-Process -FilePath (Join-Path $dest 'Start-Journal.cmd') -WorkingDirectory $dest }
-} finally { Remove-Item $tmp -Recurse -Force }
+} catch {
+ if ($owned) {
+   # Preserve all files, including any migrated data, outside the retry path.
+   $failed = $dest + ".failed-" + $attempt
+   try {
+     [IO.Directory]::Move($dest, $failed)
+     Write-Warning "Incomplete update retained at $failed"
+   } catch { Write-Warning "Could not isolate incomplete update at $dest. Close open files and inspect before retrying." }
+ }
+ throw
+} finally {
+ foreach ($folder in @($stage,$tmp)) {
+   if (Test-Path -LiteralPath $folder) {
+     try { Remove-Item -LiteralPath $folder -Recurse -Force }
+     catch { Write-Warning "Temporary files retained at $folder" }
+   }
+ }
+}
