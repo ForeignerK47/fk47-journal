@@ -56,6 +56,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: cmd
         run: Install-Journal.cmd --no-start
+      - name: Check failed updates and retry with a local candidate ZIP
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./scripts/test-windows-upgrade.ps1
   distribution:
     needs: validate
     runs-on: ubuntu-latest
