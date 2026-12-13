@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
 const root = __dirname;
-const temp = fs.mkdtempSync(path.join(os.tmpdir(), "fk47-update-"));
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), "journal-lab-update-"));
 const marker = path.join(temp, "request");
 const child = spawn(process.execPath, [require.resolve("next/dist/bin/next", { paths: [path.join(root, "apps/web")] }), "start", "--hostname", "127.0.0.1", "--port", "3000"], { cwd: path.join(root, "apps/web"), stdio: "inherit", env: { ...process.env, JOURNAL_INSTALL_ROOT: root, JOURNAL_UPDATE_REQUEST: marker } });
 let revision;
