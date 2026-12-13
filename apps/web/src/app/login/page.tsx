@@ -31,7 +31,7 @@ export default function LoginPage() {
           <form onSubmit={submit} className="space-y-3">
             <div className="text-center">
               <img src="/fk47.svg" alt="" className="mx-auto mb-2 h-6 w-7" />
-              <h1 className="text-sm font-semibold">FK47 Journal</h1>
+              <h1 className="text-sm font-semibold">The Journal Lab</h1>
             </div>
             <Input
               type="password"
