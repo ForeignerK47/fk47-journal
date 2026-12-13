@@ -25,11 +25,13 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/mt5-validation.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq '.workflow_runs | length' | grep -E '^[1-9][0-9]*$'
       - name: Package versioned source
         run: |
-          git archive --format=zip --prefix=TradingJournal/ --output=FK47-Journal.zip HEAD
+          git archive --format=zip --prefix=TradingJournal/ --output=The-Journal-Lab.zip HEAD
           mkdir -p TradingJournal
           printf '%s\n' "$VERSION" > TradingJournal/JOURNAL_VERSION
           printf '%s\n' "$GITHUB_SHA" > TradingJournal/JOURNAL_REVISION
-          zip -q FK47-Journal.zip TradingJournal/JOURNAL_VERSION TradingJournal/JOURNAL_REVISION
+          zip -q The-Journal-Lab.zip TradingJournal/JOURNAL_VERSION TradingJournal/JOURNAL_REVISION
+          sha256sum The-Journal-Lab.zip > The-Journal-Lab.zip.sha256
+          cp The-Journal-Lab.zip FK47-Journal.zip
           sha256sum FK47-Journal.zip > FK47-Journal.zip.sha256
       - name: Create draft only
-        run: gh release create "$VERSION" FK47-Journal.zip FK47-Journal.zip.sha256 --draft --target "$GITHUB_SHA" --title "The Journal Lab $VERSION" --notes "Windows CMD distribution. Verify SHA-256 before installation. See README and Windows installation guide."
+        run: gh release create "$VERSION" The-Journal-Lab.zip The-Journal-Lab.zip.sha256 FK47-Journal.zip FK47-Journal.zip.sha256 --draft --target "$GITHUB_SHA" --title "The Journal Lab $VERSION" --notes "Windows CMD distribution. Verify SHA-256 before installation. See README and Windows installation guide."
