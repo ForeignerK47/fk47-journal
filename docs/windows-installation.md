@@ -4,7 +4,7 @@
 Use Windows 10/11, Node.js LTS 22 or newer, internet access, and MT5 desktop for automatic synchronization. Install Node from nodejs.org, reopen CMD and run node --version and npm.cmd --version. No global pnpm installation is required.
 
 ## B. Download and install
-Download the two matching assets from the repository Releases page. In PowerShell run Get-FileHash -Algorithm SHA256 .\FK47-Journal.zip and compare all 64 characters with FK47-Journal.zip.sha256. Extract into a new directory in your user profile. Double-click Install-Journal.cmd and wait for installation, tests and build. Keep the CMD window open. Visit http://127.0.0.1:3000. Use Start-Journal.cmd on subsequent days. Ctrl+C stops the server.
+Download the two matching assets from the repository Releases page. In PowerShell run Get-FileHash -Algorithm SHA256 .\The-Journal-Lab.zip and compare all 64 characters with The-Journal-Lab.zip.sha256. Extract into a new directory in your user profile. Double-click Install-Journal.cmd and wait for installation, tests and build. Keep the CMD window open. Visit http://127.0.0.1:3000. Use Start-Journal.cmd on subsequent days. Ctrl+C stops the server.
 
 ## C. Connect MT5
 Follow [the EA instructions](../bridges/mt5/README.md). Create a dedicated account connection in Accounts, enter the actual login, broker server, currency and broker timezone, and copy the token privately. Install and compile the supplied EA in MetaEditor. Allow http://127.0.0.1:3000 in MT5 WebRequest settings and attach the EA to one chart. Enable algorithmic trading for the EA. It reads trade history; it does not submit orders. Verify balance, closed trades, fees and timestamps against MT5. Keep both programs running. Check funded-account rules before using any EA.
