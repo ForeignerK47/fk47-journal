@@ -25,7 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-function JournalLabMark({ className }: { className?: string }) { return <img src="/fk47.svg" alt="" className={className} />; }
+function JournalLabMark({ className }: { className?: string }) { return <img src="/journal-lab.svg" alt="" className={className} />; }
 import { JournalUpdate } from "./journal-update";
 import { PrivacyToggle } from "./privacy";
 import { ThemeToggle } from "./theme";
