@@ -12,6 +12,8 @@ async function snapshot(source, target, copyAncillary = false) {
     try {
       if (reader.pragma("integrity_check", { simple: true }) !== "ok")
         throw new Error("Source integrity check failed");
+      // Exclusively reserve the destination before SQLite opens it for writing.
+      fs.closeSync(fs.openSync(target, "wx", 0o600));
       created = true;
       await reader.backup(target);
       const copy = new Database(target, { fileMustExist: true });

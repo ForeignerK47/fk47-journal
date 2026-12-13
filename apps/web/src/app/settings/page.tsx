@@ -11,6 +11,7 @@ import {
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
+import { BackupNotice } from "@/components/backup-notice";
 import { JournalUpdate } from "@/components/journal-update";
 import { JournalDefaultSettings } from "@/components/journal-default-settings";
 import { ContractMultiplierSettings, TimeZoneSettings } from "@/components/journal-settings";
@@ -184,6 +185,7 @@ function Settings() {
                         Open-source trading journal with local data storage and MetaTrader 5
                         synchronization.
                       </p>
+                      <BackupNotice details />
                       <JournalUpdate />
                       <a
                         href="https://github.com/ForeignerK47/the-journal-lab"

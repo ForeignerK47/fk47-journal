@@ -68,3 +68,30 @@ test("migration copies ancillary files without copying live SQLite sidecars", as
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("only one competing upgrade can publish a destination", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "journal-compete-"));
+  const target = path.join(dir, "target.db");
+  try {
+    const sources = ["a", "b"].map((name, i) => {
+      const source = path.join(dir, name);
+      const db = new Database(source);
+      db.exec("CREATE TABLE sample(value INTEGER); INSERT INTO sample VALUES(" + i + ")");
+      db.close();
+      return source;
+    });
+    const results = await Promise.allSettled(sources.map((source) => snapshot(source, target)));
+    assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+    const copy = new Database(target, { readonly: true });
+    try {
+      assert.equal(
+        copy.prepare("SELECT value FROM sample").pluck().get(),
+        results.findIndex((r) => r.status === "fulfilled"),
+      );
+    } finally {
+      copy.close();
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

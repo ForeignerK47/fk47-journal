@@ -129,3 +129,30 @@ it("isolates two installations sharing an external backup root", async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+it("reports failure, recovers and counts other installations without pruning them", async () => {
+  const { runBackup } = await import("../src/db/backup");
+  const { mkdirSync, writeFileSync, readFileSync } = await import("node:fs");
+  const dir = mkdtempSync(join(tmpdir(), "backup-health-"));
+  const db = new Database(join(dir, "journal.db"));
+  try {
+    db.exec("CREATE TABLE sample(value INTEGER)");
+    const state: import("../src/db/backup").BackupStatus = { state: "pending" };
+    await runBackup(state, db, dir, join(dir, "journal.db"));
+    expect(state.state).toBe("failed");
+    const external = join(dir, "external");
+    const old = join(external, "a".repeat(64));
+    mkdirSync(old, { recursive: true });
+    const file = join(old, "journal-2001-01-01.db");
+    writeFileSync(file, "preserve");
+    await runBackup(state, db, dir, external);
+    expect(state).toMatchObject({ state: "verified", otherFolders: 1, dailyCopies: 1 });
+    expect(readFileSync(file, "utf8")).toBe("preserve");
+    const last = state.lastVerified;
+    await runBackup(state, db, dir, join(dir, "journal.db"));
+    expect(state).toMatchObject({ state: "failed", lastVerified: last });
+  } finally {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

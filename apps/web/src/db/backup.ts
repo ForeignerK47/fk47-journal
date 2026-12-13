@@ -1,3 +1,5 @@
+import { readdir } from "node:fs/promises";
+import { basename } from "node:path";
 import Database from "better-sqlite3";
 import { mkdirSync, existsSync, linkSync, rmSync, realpathSync, renameSync } from "node:fs";
 import { randomUUID, createHash } from "node:crypto";
@@ -36,7 +38,51 @@ export async function dailyBackup(
     }
     // Publish only a verified snapshot; never remove the previous latest first.
     renameSync(temp, latest);
+    return folder;
   } finally {
     for (const suffix of ["", "-wal", "-shm", "-journal"]) rmSync(temp + suffix, { force: true });
+  }
+}
+
+export type BackupStatus = {
+  state: "disabled" | "pending" | "failed" | "verified";
+  lastVerified?: string;
+  dailyCopies?: number;
+  otherFolders?: number;
+};
+
+export async function runBackup(
+  status: BackupStatus,
+  sqlite: Database.Database,
+  dir: string,
+  external?: string,
+) {
+  try {
+    const folder = await dailyBackup(sqlite, dir, new Date(), external);
+    status.state = "verified";
+    status.lastVerified = new Date().toISOString();
+    delete status.dailyCopies;
+    delete status.otherFolders;
+    try {
+      status.dailyCopies = (await readdir(folder)).filter((name) =>
+        /^journal-\d{4}-\d\d-\d\d\.db$/.test(name),
+      ).length;
+      status.otherFolders = external
+        ? (await readdir(external, { withFileTypes: true })).filter(
+            (entry) =>
+              entry.isDirectory() &&
+              /^[0-9a-f]{64}$/.test(entry.name) &&
+              entry.name !== basename(folder),
+          ).length
+        : 0;
+    } catch {
+      // A write-only destination can still contain a verified snapshot.
+    }
+  } catch (error) {
+    status.state = "failed";
+    console.error(
+      "Journal backup failed",
+      (error as NodeJS.ErrnoException).code ?? "verification error",
+    );
   }
 }

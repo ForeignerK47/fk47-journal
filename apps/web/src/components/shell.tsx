@@ -1,5 +1,6 @@
 "use client";
 
+import { BackupNotice } from "./backup-notice";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
@@ -271,7 +272,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </aside>
-      <PageTransition>{children}</PageTransition>
+      <PageTransition>
+        <BackupNotice />
+        {children}
+      </PageTransition>
     </div>
   );
 }
