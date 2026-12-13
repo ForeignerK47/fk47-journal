@@ -7,9 +7,11 @@ import {
   Database,
   Download,
   Globe,
+  Info,
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
+import { JournalUpdate } from "@/components/journal-update";
 import { JournalDefaultSettings } from "@/components/journal-default-settings";
 import { ContractMultiplierSettings, TimeZoneSettings } from "@/components/journal-settings";
 import { MarketDataSettings } from "@/components/market-data-settings";
@@ -58,6 +60,12 @@ const sections = [
     label: "Data & backups",
     icon: Database,
     description: "Download your journal data for safekeeping or use in other tools.",
+  },
+  {
+    id: "about",
+    label: "About",
+    icon: Info,
+    description: "Application information and software updates.",
   },
 ] as const;
 type Section = (typeof sections)[number]["id"];
@@ -166,6 +174,16 @@ function Settings() {
                 <p className="text-sm text-muted-foreground">{description}</p>
               </div>
               <div className="space-y-4">
+                {id === "about" && active === "about" && (
+                  <Card>
+                    <CardHeader><CardTitle>The Journal Lab</CardTitle></CardHeader>
+                    <CardContent className="space-y-4">
+                      <p className="text-sm text-muted-foreground">Open-source trading journal with local data storage and MetaTrader 5 synchronization.</p>
+                      <JournalUpdate />
+                      <a href="https://github.com/ForeignerK47/the-journal-lab" target="_blank" rel="noreferrer" className="inline-block text-sm underline underline-offset-2">View on GitHub</a>
+                    </CardContent>
+                  </Card>
+                )}
                 {id === "general" && <TimeZoneSettings />}
                 {id === "trading" && (
                   <>
