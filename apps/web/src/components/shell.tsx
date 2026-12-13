@@ -182,7 +182,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   );
   return (
     <div className="journal-shell min-h-dvh lg:flex">
-      <header className="journal-mobile-header sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur lg:hidden">
+      <header className="journal-compact-header sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur lg:hidden">
         <DialogPrimitive.Root open={menuOpen} onOpenChange={setMenuOpen}>
           {/* Use the dialog buttons directly so automatic focus never opens an icon tooltip. */}
           <DialogPrimitive.Trigger

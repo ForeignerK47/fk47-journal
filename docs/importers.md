@@ -249,7 +249,7 @@ For example, use `Europe/Helsinki` for a Helsinki-based MT5 statement and
 and an exit at 04:30 in Helsinki. These are stored as 01:00 and 01:30 UTC and appear
 as **July 4, 22:00 and 22:30** in Asunción, including in the trade list and journal.
 Timestamps with an explicit offset or `Z` retain that instant regardless of the
-statement timezone. Manual entry continues to use the device timezone.
+statement timezone. Manual entry continues to use the computer’s time zone.
 
 Existing installations initially use their previous timezone as the import
 default. Saving a display-only timezone change preserves that previous import

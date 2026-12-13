@@ -203,7 +203,7 @@ export function ManualTradeEntry({ onSaved }: { onSaved: () => void }) {
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">
-        Dates and times use your device’s timezone. Executions matching an open position on{" "}
+        Dates and times use your computer’s time zone. Executions matching an open position on{" "}
         {symbol || "the symbol"} are stitched into round trips automatically (
         {fmtNumber(legs.filter((leg) => leg.datetime).length, 0)} legs so far).
       </p>

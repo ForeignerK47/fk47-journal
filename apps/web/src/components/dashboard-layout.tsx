@@ -198,7 +198,7 @@ export function DashboardLayout({ widgets }: { widgets: Widget[] }) {
     wide: 2,
     full: 2,
   });
-  const tabletSpans = balancedDashboardSpans(visibleWidgets, 6, {
+  const mediumSpans = balancedDashboardSpans(visibleWidgets, 6, {
     small: 2,
     medium: 2,
     wide: 4,
@@ -414,7 +414,7 @@ export function DashboardLayout({ widgets }: { widgets: Widget[] }) {
                   widget={byId.get(id)!}
                   responsiveSpans={{
                     compact: compactSpans[id]!,
-                    tablet: tabletSpans[id]!,
+                    medium: mediumSpans[id]!,
                     desktop: desktopSpans[id]!,
                   }}
                   exiting={exiting.has(id)}
@@ -443,7 +443,7 @@ function SortableCard({
   exiting,
 }: {
   widget: Widget;
-  responsiveSpans: { compact: number; tablet: number; desktop: number };
+  responsiveSpans: { compact: number; medium: number; desktop: number };
   exiting: boolean;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useSortable({
@@ -465,7 +465,7 @@ function SortableCard({
       style={
         {
           "--dashboard-span-compact": responsiveSpans.compact,
-          "--dashboard-span-tablet": responsiveSpans.tablet,
+          "--dashboard-span-medium": responsiveSpans.medium,
           "--dashboard-span-desktop": responsiveSpans.desktop,
         } as CSSProperties
       }

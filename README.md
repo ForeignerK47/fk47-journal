@@ -2,7 +2,7 @@
   <img src="apps/web/public/journal-lab.svg" width="96" alt="The Journal Lab logo" />
   <h1>The Journal Lab</h1>
   <p><strong>Your trades. Your data. Your journal.</strong></p>
-  <p>Open-source, local-first trading journal with automatic MetaTrader 5 synchronization, trade analytics, performance review and SQLite backups.</p>
+  <p>An open-source trading journal for your desktop PC. Sync trades from MetaTrader 5, review performance and keep your journal and SQLite backups on your computer.</p>
   <p>
     <a href="https://github.com/ForeignerK47/the-journal-lab/releases">Downloads</a> ·
     <a href="#5-installation-from-scratch">Installation</a> ·
@@ -16,7 +16,7 @@
 
 > **The Journal Lab v1.0.4** · [Download the Windows CMD package and SHA-256 checksum](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.0.4). Back up your journal before upgrading. Verify MT5 synchronization on a demo account before relying on it for a live or funded account.
 
-On mobile, open the navigation menu to find **Privacy mode** and the sun and moon buttons. The highlighted icon shows the current theme. On desktop, these controls are at the bottom of the sidebar.
+At the bottom of the desktop sidebar, click the sun for a light theme or the moon for a dark theme. The highlighted icon shows your selection. **Privacy mode** sits just below it.
 
 ## Contents
 
@@ -565,7 +565,7 @@ Maintainers: use [Actions](https://github.com/ForeignerK47/the-journal-lab/actio
 
 **Is a backup on Downloads enough?** No. A failure of the same disk can destroy both the journal and its backups.
 
-**Can I access it from another device?** The supported Windows launcher is localhost-only. Remote access is outside this setup.
+**Where do I open the journal?** Run **Start-Journal.cmd** and open **http://127.0.0.1:3000** in a browser on the same PC. The Windows launcher listens only on localhost.
 
 **Is CI success a guarantee?** No. Broker behavior, MT5 compilation, local permissions and full live updates require separate acceptance testing.
 

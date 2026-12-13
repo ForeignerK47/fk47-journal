@@ -18,7 +18,7 @@ vi.mock("next/link", () => ({ default: "a" }));
 vi.mock("../src/components/page-transition", () => ({ PageTransition: () => null }));
 
 it.each(["close button", "menu link", "theme and privacy controls"])(
-  "restores focus without sticky tooltips after using mobile navigation via %s",
+  "restores focus without sticky tooltips after using compact navigation via %s",
   async (action) => {
     // Node can expose a missing or file-backed localStorage. Keep preferences in this test's DOM.
     vi.stubGlobal("localStorage", jsdom.window.localStorage);

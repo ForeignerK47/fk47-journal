@@ -45,4 +45,4 @@ Pure tests cover reconciliation, fee inclusion, averages/denominators, flat and
 one-sided data, ties, empty views, rolling windows, leap months, filter intersections,
 timezone boundaries, open positions, account isolation, and drill-down preservation.
 Browser checks should cover month navigation, filtering, inspection links, privacy,
-loading/failure/empty states, both themes, mobile widths, and reduced motion.
+loading/failure/empty states, both themes, resized desktop windows, and reduced motion.

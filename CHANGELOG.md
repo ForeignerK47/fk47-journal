@@ -4,13 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [The Journal Lab v1.0.4](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.0.4) — 2026-12-13
 
-- Fix a Windows install and update failure on Node.js 25 and 26. The mobile navigation tests now store preferences in their own simulated browser.
+- Fix a Windows install and update failure on Node.js 25 and 26. The navigation tests now store preferences in their own simulated browser.
 - Add Windows validation on Node.js 26 alongside the existing Windows and Ubuntu checks on Node.js 24.
 
 ## [The Journal Lab v1.0.3](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.0.3) — 2026-12-13
 
-- Fix lingering navigation labels when opening or closing the mobile menu or following a link.
-- Move the mobile privacy and theme controls into the menu. Highlight the selected sun or moon icon on mobile and desktop.
+- Fix lingering navigation labels when opening or closing the navigation menu or following a link.
+- Group privacy and theme controls at the bottom of the sidebar. Highlight the selected sun or moon icon.
 - Bundle Rethink Sans and Instrument Serif locally. Use Rethink Sans in review exports and retain Noto Sans as a PDF fallback for unsupported characters.
 
 ## [The Journal Lab v1.0.2](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.0.2) — 2026-12-13
@@ -26,7 +26,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
-- Customizable dashboard: drag cards to rearrange, hide and restore them, save named layouts; responsive layout with a mobile navigation drawer
+- Customize the dashboard by dragging, hiding or restoring cards and saving named layouts. Open the navigation menu in narrower desktop windows.
 - Privacy mode that masks monetary values across the app while keeping counts, ratios and chart shapes
 - Markdown notes with formatting toolbar, reusable templates, exact trade links, and image/PDF attachments on trades, days and notebook notes
 - Advanced report filters, comparison groups, a two-way cross-analysis matrix, and additional breakdowns (asset class, month, entry/exit hour, position size, planned/realized R)
