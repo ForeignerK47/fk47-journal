@@ -104,3 +104,79 @@ it("reconciles full and fractional incremental history, guards snapshots with an
   db.update(executions).set({ source: "manual" }).run();
   expect((await send([], "snapshot")).status).toBe(400);
 });
+
+it("keeps a partial close open, applies fees once and preserves totals on full replay", async () => {
+  const { saveMt5Binding } = await import("../src/server/mt5-connections");
+  const accountId = "partial";
+  db.insert(accounts)
+    .values({
+      id: accountId,
+      name: "Partial",
+      kind: "import",
+      currency: "USD",
+      createdAt: new Date().toISOString(),
+    })
+    .run();
+  const token = saveMt5Binding({ accountId, login: "234", server: "demo", offset: 0 });
+  const send = async (deals: unknown[], mode?: string) => {
+    const response = await sync(
+      new Request(origin, {
+        method: "POST",
+        headers: { authorization: "Bearer " + token },
+        body: JSON.stringify({ ...identity, login: "234", deals, mode }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    return response.json();
+  };
+  const rows = () =>
+    db
+      .select()
+      .from(trades)
+      .all()
+      .filter((t) => t.accountId === accountId);
+  const open = {
+    ticket: "20",
+    position: "5",
+    symbol: "TEST",
+    side: "sell",
+    entry: "in",
+    volume: 1,
+    time: 1700000000000,
+    price: 100,
+    profit: 0,
+    fee: 1,
+  };
+  const partial = {
+    ...open,
+    ticket: "21",
+    side: "buy",
+    entry: "out",
+    volume: 0.4,
+    time: open.time + 1000,
+    price: 90,
+    profit: 4,
+    fee: 0.4,
+  };
+  const final = {
+    ...partial,
+    ticket: "22",
+    volume: 0.6,
+    time: partial.time + 1000,
+    price: 105,
+    profit: -3,
+    fee: 0.6,
+  };
+  await send([open]);
+  await send([open, partial], "incremental");
+  expect(rows()).toMatchObject([
+    { status: "open", openQuantity: 0.6, grossPnl: 4, fees: 1.4, netPnl: 2.6 },
+  ]);
+  expect(await send([partial, final], "incremental")).toMatchObject({ inserted: 1 });
+  expect(rows()).toMatchObject([
+    { status: "loss", openQuantity: 0, grossPnl: 1, fees: 2, netPnl: -1 },
+  ]);
+  const before = rows();
+  expect(await send([open, partial, final])).toMatchObject({ inserted: 0 });
+  expect(rows()).toEqual(before);
+});

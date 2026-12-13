@@ -7,6 +7,7 @@ import { GET } from "../src/app/api/journal-update/route";
 
 it("uses singular labels only for a count of one", () => {
   expect(fmtCount(1, "day")).toBe("1 day");
+  expect(fmtCount(1, "trading day")).toBe("1 trading day");
   expect(fmtCount(2, "day")).toBe("2 days");
   expect(fmtCount(1, "closed trade")).toBe("1 closed trade");
   expect(fmtCount(0, "open position")).toBe("0 open positions");

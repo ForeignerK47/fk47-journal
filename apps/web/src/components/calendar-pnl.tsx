@@ -4,7 +4,7 @@ import { HoverHint } from "./ui/tooltip";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { CalendarMonth } from "@luxalgo/journal-core";
-import { cn, fmtMoney } from "@/lib/utils";
+import { cn, fmtCount, fmtMoney } from "@/lib/utils";
 import { Pnl } from "./pnl";
 import { MonetaryValue, usePrivacy } from "./privacy";
 import type { CalendarPnlPoint } from "@/lib/calendar-insights";
@@ -70,7 +70,8 @@ export function CalendarPnl({
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs sm:text-sm">
         <span className="text-muted-foreground">
-          {calendar.tradingDays} trading days {monetary && <>· {calendar.winningDays} green</>}
+          {fmtCount(calendar.tradingDays, "trading day")}{" "}
+          {monetary && <>· {calendar.winningDays} green</>}
         </span>
         <span>
           Month:{" "}
@@ -127,14 +128,14 @@ function CalendarWeekRow({
                   monetary={monetary}
                 />
               ) : (
-                `${!monetary ? "Multiple currencies" : privacy ? "P&L hidden" : fmtMoney(day.netPnl, currency)} · ${day.trades} trades`
+                `${!monetary ? "Multiple currencies" : privacy ? "P&L hidden" : fmtMoney(day.netPnl, currency)} · ${fmtCount(day.trades, "trade")}`
               )
             }
           >
             <Link
               key={day.date}
               href={`/journal/${day.date}?${search}`}
-              aria-label={`${day.date}, ${!monetary ? "Multiple currencies" : privacy ? "P&L hidden" : fmtMoney(day.netPnl, currency)}, ${day.trades} trades`}
+              aria-label={`${day.date}, ${!monetary ? "Multiple currencies" : privacy ? "P&L hidden" : fmtMoney(day.netPnl, currency)}, ${fmtCount(day.trades, "trade")}`}
               className={cn(
                 "journal-calendar-day journal-calendar-day-link min-w-0 rounded-md border",
                 !traded && "border-transparent bg-muted/30",
@@ -187,7 +188,7 @@ function CalendarWeekRow({
             {monetary && (
               <Pnl value={week.weekNetPnl} currency={currency} className="font-medium" />
             )}
-            <span className="text-muted-foreground">{week.weekTrades} trades</span>
+            <span className="text-muted-foreground">{fmtCount(week.weekTrades, "trade")}</span>
           </>
         ) : (
           <span className="text-muted-foreground">–</span>
