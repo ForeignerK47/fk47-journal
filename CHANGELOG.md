@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### The Journal Lab v1.0.2 candidate
+
+- Check MT5 account isolation without loading history on heartbeats. Handle invalid broker times and fractional closes consistently.
+- Show backup failures, retry them automatically and report retained installation folders.
+- Preserve failed update attempts separately and restart the original journal on in-app updater failure.
+- Patch framework and test dependencies and limit error details returned to clients.
+- See the [audit and release checklist](docs/v1.0.2-audit.md) for validation limits.
+
 ### Added
 
 - Customizable dashboard: drag cards to rearrange, hide and restore them, save named layouts; responsive layout with a mobile navigation drawer

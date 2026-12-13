@@ -366,13 +366,15 @@ If JOURNAL_VERSION is missing, the in-app updater cannot reliably compare instal
 
 Verify account count, trade count, P&L, annotations, attachments, MT5 token binding, connection heartbeat and backups. Recompile and replace the EA manually if release notes require an EA update.
 
-If migration fails, stop the failed installation and restart the original using Start-Journal.cmd. Any trades or annotations added only to the new database will not automatically appear in the old copy. Preserve both before attempting recovery.
+The v1.0.2 launcher attempts to restart the original journal if its updater returns a failure. Check the CMD window before starting any copy manually. If the new launcher was started but the application fails to load, stop it and use Start-Journal.cmd in the original folder. Any trades or annotations added only to the new database will not automatically appear in the old copy. Preserve both before attempting recovery.
 
 ## 12. Backups and restoration
 
 ### 12.1 Automatic backups
 
-Start-Journal.cmd enables SQLite online backup at database startup and refreshes journal-latest.db hourly and preserves the first successful snapshot of each UTC day. The first successful backup for each UTC day is retained indefinitely. The journal-latest.db file is refreshed at startup and hourly after integrity verification. Before an update, an independent verified JournalLab-PreUpdate backup is created. Keep these files private.
+Start-Journal.cmd enables SQLite online backup. The journal verifies a snapshot at startup and hourly, refreshes journal-latest.db and retains the first successful snapshot of each UTC day. The updater also saves a separate verified pre-update snapshot. Keep these files private.
+
+In the v1.0.2 candidate, Settings → About shows the last verified backup this session, daily file count and other installation folders when readable. A failed backup triggers an alert and retries every five minutes. Check disk space, write permissions and hard-link support. Retention is manual. Before moving old folders to another disk, identify the active installation and test a restore. Keep the matching encryption key separately protected.
 
 Default backup location:
 
