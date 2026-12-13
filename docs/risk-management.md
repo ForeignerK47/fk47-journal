@@ -1,6 +1,6 @@
 # Risk management for MT5 desktop accounts
 
-This v1.1.0 candidate adds **Risk management** below Dashboard. The page monitors connected, unarchived MT5 accounts on this PC. It has no order controls. Continue to check your broker and firm dashboards. A disconnected terminal, a gap between observations or an incorrect rule can hide a breach.
+The Journal Lab v1.1.0 adds **Risk management** below Dashboard. The page monitors connected, unarchived MT5 accounts on this PC. It has no order controls. Continue to check your broker and firm dashboards. A disconnected terminal, a gap between observations or an incorrect rule can hide a breach.
 
 ## Set up a demo account first
 

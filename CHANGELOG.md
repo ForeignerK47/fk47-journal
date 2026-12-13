@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
-## v1.1.0 · In development
+## [The Journal Lab v1.1.0](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.1.0) — 2026-12-13
 
 - Monitor live MT5 balances, equity, limits, open positions and margin from Risk management.
 - Review recorded floor breaches, compare accounts, explore scenarios and calculate position sizes.
