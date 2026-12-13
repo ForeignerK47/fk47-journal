@@ -30,6 +30,10 @@ jobs:
           printf '%s\n' "$VERSION" > TradingJournal/JOURNAL_VERSION
           printf '%s\n' "$GITHUB_SHA" > TradingJournal/JOURNAL_REVISION
           zip -q The-Journal-Lab.zip TradingJournal/JOURNAL_VERSION TradingJournal/JOURNAL_REVISION
+          unzip -tq The-Journal-Lab.zip
+          unzip -p The-Journal-Lab.zip TradingJournal/bridges/mt5/JournalLabSync.mq5 > "$RUNNER_TEMP/JournalLabSync.mq5"
+          test -s "$RUNNER_TEMP/JournalLabSync.mq5"
+          cmp bridges/mt5/JournalLabSync.mq5 "$RUNNER_TEMP/JournalLabSync.mq5"
           sha256sum The-Journal-Lab.zip > The-Journal-Lab.zip.sha256
       - name: Create draft only
         run: gh release create "$VERSION" The-Journal-Lab.zip The-Journal-Lab.zip.sha256 --draft --target "$GITHUB_SHA" --title "The Journal Lab $VERSION" --notes "Windows CMD distribution. Verify SHA-256 before installation. See README and Windows installation guide."
