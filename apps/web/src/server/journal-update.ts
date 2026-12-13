@@ -14,7 +14,7 @@ export function stableVersion(release: { draft?: boolean; prerelease?: boolean; 
   if (release.draft !== false || release.prerelease !== false || !release.tag_name || !revisionPattern.test(release.tag_name) || !["FK47-Journal.zip", "FK47-Journal.zip.sha256"].every(name => release.assets?.some(a => a.name === name))) throw new Error("No complete stable release found");
   return release.tag_name;
 }
-export async function latestRevision() {
+async function fetchLatestRevision() {
   let response: Response;
   try { response = await fetch("https://api.github.com/repos/ForeignerK47/fk47-journal/releases/latest", { cache: "no-store", signal: AbortSignal.timeout(10000), headers: { Accept: "application/vnd.github+json" } }); } catch { throw new Error("Unable to connect to GitHub. Try again later."); }
   if (response.status === 404) throw new Error("No published stable release found (or repository unavailable).");
@@ -22,4 +22,24 @@ export async function latestRevision() {
   if (response.status === 403) throw new Error("GitHub denied the update request (403). Try again later.");
   if (!response.ok) throw new Error("GitHub update check failed (" + response.status + ").");
   return stableVersion(await response.json());
+}
+
+// Coalesce simultaneous checks and avoid exhausting GitHub's anonymous quota.
+let cached: { version: string; until: number } | undefined;
+let pending: Promise<string> | undefined;
+let failure: { error: Error; until: number } | undefined;
+export async function latestRevision() {
+  if (cached && Date.now() < cached.until) return cached.version;
+  if (failure && Date.now() < failure.until) throw failure.error;
+  if (pending) return pending;
+  pending = fetchLatestRevision().then(version => {
+    cached = { version, until: Date.now() + 60_000 };
+    failure = undefined;
+    return version;
+  }).catch((cause: unknown) => {
+    const error = cause instanceof Error ? cause : new Error("Update check failed");
+    failure = { error, until: Date.now() + 60_000 };
+    throw error;
+  }).finally(() => { pending = undefined; });
+  return pending;
 }
