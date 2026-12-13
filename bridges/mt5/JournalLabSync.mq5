@@ -103,6 +103,7 @@ void OnTimer()
   double vol=PositionGetDouble(POSITION_VOLUME),price=PositionGetDouble(POSITION_PRICE_CURRENT),entry=PositionGetDouble(POSITION_PRICE_OPEN);
   double tick=SymbolInfoDouble(sym,SYMBOL_TRADE_TICK_SIZE),unit=SymbolInfoDouble(sym,SYMBOL_TRADE_TICK_VALUE_LOSS),margin=0;
   ENUM_ORDER_TYPE side=PositionGetInteger(POSITION_TYPE)==POSITION_TYPE_BUY?ORDER_TYPE_BUY:ORDER_TYPE_SELL;
+  long calc=SymbolInfoInteger(sym,SYMBOL_TRADE_CALC_MODE);
   bool hasMargin=OrderCalcMargin(side,sym,vol,price,margin);
   body+="{\"id\":"+Q(IntegerToString(PositionGetInteger(POSITION_IDENTIFIER)))+
    ",\"symbol\":"+Q(PositionGetString(POSITION_SYMBOL))+
@@ -111,6 +112,9 @@ void OnTimer()
    ",\"entry\":"+Num(PositionGetDouble(POSITION_PRICE_OPEN))+
    ",\"sl\":"+Num(PositionGetDouble(POSITION_SL))+
    ",\"tp\":"+Num(PositionGetDouble(POSITION_TP))+
+   ",\"baseCurrency\":"+Q(SymbolInfoString(sym,SYMBOL_CURRENCY_BASE))+
+   ",\"profitCurrency\":"+Q(SymbolInfoString(sym,SYMBOL_CURRENCY_PROFIT))+
+   ",\"forex\":"+((calc==SYMBOL_CALC_MODE_FOREX || calc==SYMBOL_CALC_MODE_FOREX_NO_LEVERAGE)?"1":"0")+
    ",\"price\":"+Num(price)+
    ",\"age\":"+IntegerToString(TimeTradeServer()-PositionGetInteger(POSITION_TIME))+
    ",\"quoteAge\":"+IntegerToString(TimeTradeServer()-SymbolInfoInteger(sym,SYMBOL_TIME))+

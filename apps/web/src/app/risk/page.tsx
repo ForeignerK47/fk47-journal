@@ -653,7 +653,7 @@ function Positions({ a, r }: { a: Feed; r: Report }) {
           rows={r.ps.map((p) => {
             const f = a.first[p.id];
             return [
-              p.symbol + " #" + p.id,
+              tradeLink(a, p.id, p.symbol, Date.now()),
               p.side,
               p.quantity,
               p.entry,
@@ -681,6 +681,26 @@ function Positions({ a, r }: { a: Feed; r: Report }) {
         </small>
       </section>
       <section>
+        <h2>Directional exposure</h2>
+        <Tiles
+          items={{
+            Long: fmt(sum(r.ps.filter((p) => p.sign === 1).map((p) => p.exposure))),
+            Short: fmt(sum(r.ps.filter((p) => p.sign === -1).map((p) => p.exposure))),
+          }}
+        />
+        {r.legs.length > 0 && (
+          <>
+            <Rows
+              head={["FX leg", "Net equivalent · " + a.currency]}
+              rows={r.legs.map(([k, v]) => [k, fmt(v)])}
+            />
+            <small>
+              Quoted forex positions only. Opposing legs are netted at current estimated values.
+            </small>
+          </>
+        )}
+      </section>
+      <section>
         <h2>Exposure by group · estimated gross value</h2>
         {r.gross != null
           ? r.groups.map(([k, v]) => (
@@ -701,6 +721,20 @@ function Positions({ a, r }: { a: Feed; r: Report }) {
         />
       </section>
     </>
+  );
+}
+function tradeLink(a: Feed, id: string, symbol: string, at: number) {
+  const matches = a.trades.filter(
+    (t) => t.positionId === id && t.symbol === symbol && Date.parse(t.openedAt) <= at,
+  );
+  const label = symbol + " #" + id;
+  const t = matches.at(-1);
+  return t ? (
+    <a className="underline" href={"/trades/" + encodeURIComponent(t.key)}>
+      {label}
+    </a>
+  ) : (
+    label
   );
 }
 function History({ a, r }: { a: Feed; r: Report }) {
@@ -803,7 +837,7 @@ function History({ a, r }: { a: Feed; r: Report }) {
             .reverse()
             .map((x) => [
               date(x.at),
-              x.symbol + " #" + x.id,
+              tradeLink(a, x.id, x.symbol, x.at),
               x.action,
               x.volume,
               x.sl || "—",
@@ -871,6 +905,7 @@ function Overview({ a, r }: { a: Feed; r: Report }) {
           "Weekly realized": fmt(r.weekPL),
           "Monthly realized": fmt(r.monthPL),
           "Trades today": r.opened + " / " + (c.count || "—"),
+          "Cooldown remaining": fmt(Math.ceil(r.cooldown / 60000)) + " min",
           "Loss streak": r.streak,
         }}
       />
@@ -938,15 +973,22 @@ export default function Risk() {
       timer: ReturnType<typeof setTimeout>,
       last: Feed[] | null = null,
       round = 0;
+    let stamp = "";
     const controller = new AbortController();
     async function read() {
       try {
-        const delta = last && round++ % 120 !== 119;
+        const delta = last && round++ % 300 !== 299;
         const res = await fetch("/api/risk" + (delta ? "?live=1" : ""), {
+          headers: delta ? { "x-risk-reading": stamp } : {},
           signal: controller.signal,
           cache: "no-store",
         });
         if (!res.ok) throw Error();
+        if (res.status === 204) {
+          if (!cancel) timer = setTimeout(read, 300);
+          return;
+        }
+        stamp = res.headers.get("x-risk-reading") ?? "";
         const feeds: Feed[] = await res.json();
         if (cancel) return;
         if (delta)
@@ -974,7 +1016,7 @@ export default function Risk() {
           last = null;
         }
       }
-      if (!cancel) timer = setTimeout(read, 750);
+      if (!cancel) timer = setTimeout(read, last ? 300 : 1500);
     }
     void read();
     time(Date.now());

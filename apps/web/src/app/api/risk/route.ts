@@ -5,6 +5,16 @@ import { defaults, type Feed, type Reading, type Deal } from "@/lib/risk";
 export const dynamic = "force-dynamic";
 export const GET = handler((req: Request) => {
   const live = new URL(req.url).searchParams.has("live");
+  const stamp = mt5Bindings()
+    .map(({ accountId }) => {
+      const last = db.$client
+        .prepare("select at from risk_log where account=? order by minute desc limit 1")
+        .get(accountId) as { at: number } | undefined;
+      return last?.at ?? 0;
+    })
+    .join("-");
+  if (live && stamp && req.headers.get("x-risk-reading") === stamp)
+    return new Response(null, { status: 204, headers: { "Cache-Control": "private, no-store" } });
   return ok(
     db.$client.transaction(() =>
       mt5Bindings().flatMap(({ accountId: id, offset, zone }) => {
@@ -40,7 +50,7 @@ export const GET = handler((req: Request) => {
           ? []
           : (sql
               .prepare(
-                "select key,symbol,opened_at as openedAt,closed_at as closedAt,quantity,net_pnl as netPnl from trades where account_id=? order by opened_at",
+                "select t.key,t.symbol,t.opened_at as openedAt,t.closed_at as closedAt,t.quantity,t.net_pnl as netPnl,case when json_valid(e.import_metadata_json) then substr(json_extract(e.import_metadata_json,'$.group'),8) end as positionId from trades t left join executions e on e.id=json_extract(t.execution_ids_json,'$[0]') and e.account_id=t.account_id where t.account_id=? order by t.opened_at",
               )
               .all(id) as Deal[]);
         return [
@@ -64,6 +74,7 @@ export const GET = handler((req: Request) => {
         ];
       }),
     )(),
+    { headers: { "x-risk-reading": stamp } },
   );
 });
 export const POST = handler(async (req: Request) => {

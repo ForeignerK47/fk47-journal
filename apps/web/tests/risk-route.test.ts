@@ -99,6 +99,11 @@ it("stores scoped readings and changes, enforces request origin, filters account
   expect(latest[0].monitor.breaches).toHaveLength(1);
   expect(latest[0].monitor.breaches[0].floor).toBe(10900);
   expect(latest[0].trades).toEqual([]);
+  const fresh = await GET(new Request(url));
+  const stamp = fresh.headers.get("x-risk-reading")!;
+  expect(
+    (await GET(new Request(url + "?live=1", { headers: { "x-risk-reading": stamp } }))).status,
+  ).toBe(204);
   db.delete(accounts).run();
   expect(db.$client.prepare("select * from risk_log").all()).toHaveLength(0);
 });

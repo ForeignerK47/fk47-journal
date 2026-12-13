@@ -16,6 +16,7 @@ export type Reading = {
   gap: number;
 };
 export type Deal = {
+  positionId?: string;
   key: string;
   symbol: string;
   openedAt: string;
@@ -170,12 +171,12 @@ export function size(
     ? { lots, risk: lots * loss }
     : null;
 }
-let lastZone = "",
-  cache = new Map<number, string>();
+const zones = new Map<string, Map<number, string>>();
 export function clock(zone: string, reset: string) {
-  if (lastZone !== zone + reset) {
-    cache = new Map();
-    lastZone = zone + reset;
+  const zoneKey = zone + reset;
+  if (!zones.has(zoneKey)) {
+    if (zones.size >= 8) zones.delete(zones.keys().next().value!);
+    zones.set(zoneKey, new Map());
   }
   const fmt = new Intl.DateTimeFormat("sv-SE", {
     timeZone: zone,
@@ -187,7 +188,7 @@ export function clock(zone: string, reset: string) {
     hourCycle: "h23",
   });
   const stamp = (t: number) => fmt.format(t);
-  const memo = cache;
+  const memo = zones.get(zoneKey)!;
   const day = (t: number) => {
     const cacheKey = Math.floor(t / 60000);
     if (memo.has(cacheKey)) return memo.get(cacheKey)!;
@@ -536,6 +537,20 @@ export function analyze(a: Feed, now: number) {
     warnings.push("Projected stop losses reach a floor");
   if (c.trail !== "Static" && history.some((h) => h.overallHit))
     violations.push("Trailing floor previously touched");
+  const lastLoss = closed
+    .slice()
+    .reverse()
+    .find((t) => t.netPnl < 0);
+  const cooldown = lastLoss
+    ? Math.max(0, Date.parse(lastLoss.closedAt!) + c.cooldown * 60000 - now)
+    : 0;
+  if (cooldown) warnings.push("Cooldown active");
+  const legs = new Map<string, number>();
+  for (const p of ps)
+    if (p.forex && p.baseCurrency && p.profitCurrency && p.exposure != null) {
+      legs.set(p.baseCurrency, (legs.get(p.baseCurrency) ?? 0) + p.sign * p.exposure);
+      legs.set(p.profitCurrency, (legs.get(p.profitCurrency) ?? 0) - p.sign * p.exposure);
+    }
   const critical = violations.length > 0;
   const status = !fresh
     ? "Unknown"
@@ -560,6 +575,8 @@ export function analyze(a: Feed, now: number) {
     pnl,
     give,
     back,
+    legs: [...legs],
+    cooldown,
     breakdown: [...breakdown],
     opened: opened.length,
     streak,

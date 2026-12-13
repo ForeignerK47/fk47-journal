@@ -49,6 +49,9 @@ export function validateMt5Snapshot(value: unknown) {
         finite(p.profit),
       "Invalid MT5 position.",
     );
+    const meta = value as Record<string, unknown>;
+    const currency = (v: unknown) =>
+      typeof v === "string" && /^[A-Z]{3}$/.test(v) ? v : undefined;
     ids.add(p.id);
     return {
       id: p.id,
@@ -59,7 +62,10 @@ export function validateMt5Snapshot(value: unknown) {
       sl: p.sl,
       tp: p.tp,
       profit: p.profit,
+      ...(currency(meta.baseCurrency) ? { baseCurrency: currency(meta.baseCurrency) } : {}),
+      ...(currency(meta.profitCurrency) ? { profitCurrency: currency(meta.profitCurrency) } : {}),
       ...extra(p, [
+        "forex",
         "price",
         "point",
         "step",
