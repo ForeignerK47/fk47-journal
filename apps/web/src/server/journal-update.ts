@@ -16,7 +16,7 @@ export function stableVersion(release: { draft?: boolean; prerelease?: boolean; 
 }
 async function fetchLatestRevision() {
   let response: Response;
-  try { response = await fetch("https://api.github.com/repos/ForeignerK47/fk47-journal/releases/latest", { cache: "no-store", signal: AbortSignal.timeout(10000), headers: { Accept: "application/vnd.github+json" } }); } catch { throw new Error("Unable to connect to GitHub. Try again later."); }
+  try { response = await fetch("https://api.github.com/repos/ForeignerK47/the-journal-lab/releases/latest", { cache: "no-store", signal: AbortSignal.timeout(10000), headers: { Accept: "application/vnd.github+json" } }); } catch { throw new Error("Unable to connect to GitHub. Try again later."); }
   if (response.status === 404) throw new Error("No published stable release found (or repository unavailable).");
   if (response.status === 429 || (response.status === 403 && (response.headers.get("x-ratelimit-remaining") === "0" || response.headers.has("retry-after")))) throw new Error("GitHub API rate limit reached. Try again later.");
   if (response.status === 403) throw new Error("GitHub denied the update request (403). Try again later.");
