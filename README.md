@@ -77,7 +77,7 @@ You download FK47 Journal as a ZIP file. Inside are three Windows command files 
 | Import | Manual and supported file-based imports |
 | Settings | Configure optional integrations and preferences |
 | MT5 EA | Synchronize buy/sell deals, balance, equity and open positions |
-| Backups | Automatic daily SQLite snapshots |
+| Backups | Automatic daily and hourly SQLite snapshots |
 | Updates | Stable-release checking and side-by-side migration |
 
 MT5 is the custom automatic synchronization integration of this fork. Other inherited integrations are not independently certified by FK47 Journal.
@@ -92,7 +92,7 @@ MetaTrader 5 desktop
                     └── Next.js journal server
                           ├── SQLite database
                           ├── Analytics and browser interface
-                          └── Daily backup snapshots
+                          └── Daily and hourly backup snapshots
 ```
 
 
@@ -373,7 +373,7 @@ If migration fails, stop the failed installation and restart the original using 
 
 ### 12.1 Automatic backups
 
-Start-Journal.cmd enables SQLite online backup at database startup and checks hourly for a new UTC day. The first successful backup for each UTC day is retained indefinitely.
+Start-Journal.cmd enables SQLite online backup at database startup and refreshes journal-latest.db hourly and preserves the first successful snapshot of each UTC day. The first successful backup for each UTC day is retained indefinitely. The journal-latest.db file is refreshed at startup and hourly after integrity verification. Before an update, an independent verified FK47-PreUpdate backup is created. Keep these files private. The legacy LuxJournalSync.mq5 filename is retained for compatibility with existing MT5 installations.
 
 Default backup location:
 
