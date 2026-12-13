@@ -1,4 +1,4 @@
-name: FK47 draft release
+name: The Journal Lab draft release
 on:
   workflow_dispatch:
     inputs:
@@ -32,4 +32,4 @@ jobs:
           zip -q FK47-Journal.zip TradingJournal/JOURNAL_VERSION TradingJournal/JOURNAL_REVISION
           sha256sum FK47-Journal.zip > FK47-Journal.zip.sha256
       - name: Create draft only
-        run: gh release create "$VERSION" FK47-Journal.zip FK47-Journal.zip.sha256 --draft --target "$GITHUB_SHA" --title "FK47 Journal $VERSION" --notes "Windows CMD distribution. Verify SHA-256 before installation. See README and Windows installation guide."
+        run: gh release create "$VERSION" FK47-Journal.zip FK47-Journal.zip.sha256 --draft --target "$GITHUB_SHA" --title "The Journal Lab $VERSION" --notes "Windows CMD distribution. Verify SHA-256 before installation. See README and Windows installation guide."
