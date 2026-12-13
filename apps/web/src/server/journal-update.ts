@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+export class UpdateCheckError extends Error {}
 export const revisionPattern = /^v(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/;
 export function newerVersion(current: string, latest: string) {
   if (!revisionPattern.test(current) || !revisionPattern.test(latest)) return false;
@@ -29,11 +30,11 @@ export function stableVersion(release: {
     release.prerelease !== false ||
     !release.tag_name ||
     !revisionPattern.test(release.tag_name) ||
-    !["The-Journal-Lab.zip", "The-Journal-Lab.zip.sha256"].every((name) =>
-      release.assets?.some((a) => a.name === name),
+    !["The-Journal-Lab.zip", "The-Journal-Lab.zip.sha256"].every(
+      (name) => release.assets?.filter((a) => a.name === name).length === 1,
     )
   )
-    throw new Error("No complete stable release found");
+    throw new UpdateCheckError("No complete stable release found");
   return release.tag_name;
 }
 async function fetchLatestRevision() {
@@ -48,20 +49,21 @@ async function fetchLatestRevision() {
       },
     );
   } catch {
-    throw new Error("Unable to connect to GitHub. Try again later.");
+    throw new UpdateCheckError("Unable to connect to GitHub. Try again later.");
   }
   if (response.status === 404)
-    throw new Error("No published stable release found (or repository unavailable).");
+    throw new UpdateCheckError("No published stable release found (or repository unavailable).");
   if (
     response.status === 429 ||
     (response.status === 403 &&
       (response.headers.get("x-ratelimit-remaining") === "0" ||
         response.headers.has("retry-after")))
   )
-    throw new Error("GitHub API rate limit reached. Try again later.");
+    throw new UpdateCheckError("GitHub API rate limit reached. Try again later.");
   if (response.status === 403)
-    throw new Error("GitHub denied the update request (403). Try again later.");
-  if (!response.ok) throw new Error("GitHub update check failed (" + response.status + ").");
+    throw new UpdateCheckError("GitHub denied the update request (403). Try again later.");
+  if (!response.ok)
+    throw new UpdateCheckError("GitHub update check failed (" + response.status + ").");
   return stableVersion(await response.json());
 }
 

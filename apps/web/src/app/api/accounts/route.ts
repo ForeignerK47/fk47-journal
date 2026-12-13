@@ -69,10 +69,10 @@ export const POST = handler(async (request: Request) => {
   if (body.kind === "sync") {
     try {
       sync = await syncAccount(id);
-    } catch (error) {
+    } catch {
       // Bad credentials shouldn't strand a half-created account.
       db.delete(accounts).where(eq(accounts.id, id)).run();
-      return bad(error instanceof Error ? error.message : "Broker connection failed", 502);
+      return bad("Broker connection failed. Check credentials and connectivity.", 502);
     }
   }
   return ok({ id, sync });

@@ -1,5 +1,6 @@
 import { headerKey, parseCsv } from "@luxalgo/journal-importers";
 import { RESOLUTIONS, type Resolution, type MarketBar } from "./market-data";
+export class MarketCsvError extends Error {}
 export const MAX_CSV_BYTES = 5 * 1024 * 1024;
 export const MAX_CSV_BARS = 50_000;
 export function parseMarketCsv(
@@ -8,12 +9,12 @@ export function parseMarketCsv(
   resolution: Resolution,
 ): MarketBar[] {
   if (new TextEncoder().encode(content).byteLength > MAX_CSV_BYTES)
-    throw new Error("Use a CSV smaller than 5 MB.");
+    throw new MarketCsvError("Use a CSV smaller than 5 MB.");
   if ((content.match(/"/g)?.length ?? 0) % 2 !== 0)
-    throw new Error("CSV contains an unterminated quoted field.");
+    throw new MarketCsvError("CSV contains an unterminated quoted field.");
   const [header, ...rows] = parseCsv(content);
   if (!header || !rows.length || rows.length > MAX_CSV_BARS)
-    throw new Error("CSV must contain 1–50,000 candle rows.");
+    throw new MarketCsvError("CSV must contain 1–50,000 candle rows.");
   const aliases: Record<string, string[]> = {
     time: ["time", "timestamp", "datetime", "date"],
     open: ["open", "o"],
@@ -28,15 +29,16 @@ export function parseMarketCsv(
     const matches = header
       .map((cell, index) => (keys.includes(headerKey(cell)) ? index : -1))
       .filter((index) => index >= 0);
-    if (matches.length > 1) throw new Error(`Ambiguous ${name} columns. Include only one.`);
+    if (matches.length > 1)
+      throw new MarketCsvError(`Ambiguous ${name} columns. Include only one.`);
     if (!matches.length && !["symbol", "volume"].includes(name))
-      throw new Error(`Missing ${name} column.`);
+      throw new MarketCsvError(`Missing ${name} column.`);
     columns[name] = matches[0] ?? -1;
   }
   const bars = rows
     .map((row, index): MarketBar => {
       const fail = (message: string): never => {
-        throw new Error(`Row ${index + 2}: ${message}`);
+        throw new MarketCsvError(`Row ${index + 2}: ${message}`);
       };
       if (row.length !== header.length) fail("column count does not match the header.");
       if (columns.symbol! >= 0 && row[columns.symbol!]!.trim() !== symbol)
@@ -94,11 +96,11 @@ export function parseMarketCsv(
   const phase = resolution === "1d" ? 0 : bars[0]!.time % step;
   bars.forEach((bar, index) => {
     if (bar.time % step !== phase)
-      throw new Error(
+      throw new MarketCsvError(
         "Candle timestamps do not align to the selected resolution. Daily candles must start at 00:00 UTC.",
       );
     if (index && bar.time === bars[index - 1]!.time)
-      throw new Error("Duplicate candle timestamps. Remove duplicates before importing.");
+      throw new MarketCsvError("Duplicate candle timestamps. Remove duplicates before importing.");
   });
   return bars;
 }

@@ -59,3 +59,30 @@ it("backs off repeated rate-limited checks", async () => {
     vi.unstubAllGlobals();
   }
 });
+
+it("rejects ambiguous assets before stopping the server", () => {
+  const zip = { name: "The-Journal-Lab.zip" };
+  expect(() =>
+    stableVersion({
+      draft: false,
+      prerelease: false,
+      tag_name: "v1.0.2",
+      assets: [zip, zip, { name: zip.name + ".sha256" }],
+    }),
+  ).toThrow();
+});
+it("shows safe GitHub status messages without returning a response body", async () => {
+  vi.resetModules();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response("private upstream error", { status: 429 })),
+  );
+  try {
+    const { GET } = await import("../src/app/api/journal-update/route");
+    const res = await GET();
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: "GitHub API rate limit reached. Try again later." });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

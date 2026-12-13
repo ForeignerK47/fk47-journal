@@ -1,5 +1,6 @@
-import { handler, ok, requireValue } from "@/server/api";
+import { bad, handler, ok, requireValue } from "@/server/api";
 import {
+  UpdateCheckError,
   installedRevision,
   latestRevision,
   revisionPattern,
@@ -10,7 +11,13 @@ export const dynamic = "force-dynamic";
 export const GET = handler(async () => {
   const root = process.env.JOURNAL_INSTALL_ROOT;
   const current = root ? installedRevision(root) : null;
-  const latest = await latestRevision();
+  let latest;
+  try {
+    latest = await latestRevision();
+  } catch (error) {
+    if (error instanceof UpdateCheckError) return bad(error.message, 502);
+    throw error;
+  }
   return ok({
     current,
     latest,
@@ -39,6 +46,13 @@ export const POST = handler(async (request: Request) => {
       revision === (await latestRevision()),
     "Update changed; check again",
   );
-  writeFileSync(marker, revision, { flag: "wx" });
+  try {
+    writeFileSync(marker, revision, { flag: "wx" });
+  } catch {
+    return bad(
+      "Cannot queue update. Check the launcher window and temporary folder permissions.",
+      503,
+    );
+  }
   return ok({ queued: true });
 });
