@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [The Journal Lab v1.0.3](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.0.3) — 2026-12-13
+
+- Fix lingering navigation labels when opening or closing the mobile menu or following a link.
+- Move the mobile privacy and theme controls into the menu. Highlight the selected sun or moon icon on mobile and desktop.
+- Bundle Rethink Sans and Instrument Serif locally. Use Rethink Sans in review exports and retain Noto Sans as a PDF fallback for unsupported characters.
+
 ## [The Journal Lab v1.0.2](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.0.2) — 2026-12-13
 
 - Check MT5 account isolation without loading history on heartbeats. Handle invalid broker times and fractional closes consistently.
