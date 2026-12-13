@@ -12,6 +12,7 @@ const renderer = vi.hoisted(() => ({
   unregister: vi.fn(),
 }));
 vi.mock("@luxalgo/vela", () => ({
+  resolveTheme: () => ({}),
   Vela: class {
     constructor(...args: unknown[]) {
       return renderer.create(...args);

@@ -9,12 +9,15 @@ it("indexes legacy rows on repeated startup without rewriting metadata or hashes
   const file = join(dir, "journal.db");
   let db = new Database(file);
   try {
-    db.exec(BOOTSTRAP_SQL);
-    const insert = db.prepare(
-      "INSERT INTO executions(id,account_id,symbol,side,quantity,price,executed_at,source,import_metadata_json,content_hash,created_at) VALUES(?, 'legacy','TEST','buy',1,1,'2026-01-01','sync',?,?,'2026-01-01')",
-    );
-    for (const [i, value] of [null, "malformed", "{}", '{"group":"mt5-ea:1"}'].entries())
-      insert.run(String(i), value, String(i));
+    // Seed the fixture in one disk commit. Both startup migrations run independently below.
+    db.transaction(() => {
+      db.exec(BOOTSTRAP_SQL);
+      const insert = db.prepare(
+        "INSERT INTO executions(id,account_id,symbol,side,quantity,price,executed_at,source,import_metadata_json,content_hash,created_at) VALUES(?, 'legacy','TEST','buy',1,1,'2026-01-01','sync',?,?,'2026-01-01')",
+      );
+      for (const [i, value] of [null, "malformed", "{}", '{"group":"mt5-ea:1"}'].entries())
+        insert.run(String(i), value, String(i));
+    })();
     const rows = db.prepare("SELECT * FROM executions ORDER BY id").all();
     for (let i = 0; i < 2; i++) {
       db.close();

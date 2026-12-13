@@ -30,9 +30,9 @@ function JournalLabMark({ className }: { className?: string }) {
   return <img src="/journal-lab.svg" alt="" className={className} />;
 }
 import { PrivacyToggle } from "./privacy";
-import { ThemeToggle } from "./theme";
+import { ThemeSwitch } from "./theme";
 import { PageTransition } from "./page-transition";
-import { Button } from "./ui/button";
+import { Button, buttonVariants } from "./ui/button";
 import { HoverHint } from "./ui/tooltip";
 
 const NAV = [
@@ -184,15 +184,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <div className="journal-shell min-h-dvh lg:flex">
       <header className="journal-mobile-header sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur lg:hidden">
         <DialogPrimitive.Root open={menuOpen} onOpenChange={setMenuOpen}>
-          <DialogPrimitive.Trigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-9 w-9 shrink-0"
-              aria-label="Open navigation"
-            >
-              <Menu />
-            </Button>
+          {/* Use the dialog buttons directly so automatic focus never opens an icon tooltip. */}
+          <DialogPrimitive.Trigger
+            className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "shrink-0")}
+            aria-label="Open navigation"
+          >
+            <Menu />
           </DialogPrimitive.Trigger>
           <DialogPrimitive.Portal>
             <DialogPrimitive.Overlay className="journal-nav-overlay fixed inset-0 z-40 bg-black/55 backdrop-blur-sm" />
@@ -205,20 +202,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <DialogPrimitive.Title className="text-sm font-semibold">
                   The Journal Lab
                 </DialogPrimitive.Title>
-                <DialogPrimitive.Close asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="ml-auto h-8 w-8"
-                    aria-label="Close navigation"
-                  >
-                    <X />
-                  </Button>
+                <DialogPrimitive.Close
+                  className={cn(
+                    buttonVariants({ variant: "ghost", size: "icon" }),
+                    "ml-auto h-8 w-8",
+                  )}
+                  aria-label="Close navigation"
+                >
+                  <X />
                 </DialogPrimitive.Close>
               </div>
               {navigation()}
-              <div className="space-y-1 border-t p-3">
-                <ThemeToggle />
+              <div className="space-y-2 border-t p-3">
+                <ThemeSwitch />
                 <PrivacyToggle />
               </div>
             </DialogPrimitive.Content>
@@ -231,8 +227,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <JournalLabMark className="hidden h-4 w-[18px] shrink-0 min-[380px]:block" />
           <span className="truncate">The Journal Lab</span>
         </Link>
-        <PrivacyToggle compact />
-        <ThemeToggle iconOnly />
       </header>
       <aside
         className="journal-desktop-sidebar sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-card/50 lg:flex"
@@ -266,8 +260,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
         {navigation(sidebarCollapsed)}
         <div className="journal-sidebar-privacy border-t p-3">
-          <div className="w-full space-y-1">
-            <ThemeToggle iconOnly={sidebarCollapsed} />
+          <div className="w-full space-y-2">
+            <ThemeSwitch vertical={sidebarCollapsed} />
             <PrivacyToggle iconOnly={sidebarCollapsed} />
           </div>
         </div>

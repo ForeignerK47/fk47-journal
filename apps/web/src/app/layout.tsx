@@ -1,11 +1,25 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import "./globals.css";
 import { Shell } from "@/components/shell";
 import { PrivacyProvider } from "@/components/privacy";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
+
+const rethink = localFont({
+  src: "../../public/fonts/RethinkSans.ttf",
+  weight: "400 800",
+  variable: "--font-rethink",
+});
+const instrument = localFont({
+  src: "../../public/fonts/InstrumentSerif-Italic.ttf",
+  style: "italic",
+  weight: "400",
+  variable: "--font-instrument",
+  adjustFontFallback: "Times New Roman",
+});
 
 export const metadata: Metadata = {
   title: "The Journal Lab",
@@ -16,7 +30,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`dark ${rethink.variable} ${instrument.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>

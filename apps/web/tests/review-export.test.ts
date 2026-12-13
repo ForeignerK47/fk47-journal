@@ -1,7 +1,7 @@
-import { it, expect } from "vitest";
+import { it, expect, vi } from "vitest";
 import { readFileSync, writeFileSync } from "node:fs";
 import { PDFDocument } from "pdf-lib";
-import { buildReviewPdf } from "../src/lib/export-review";
+import { buildReviewPdf, exportPdf } from "../src/lib/export-review";
 const font = readFileSync(new URL("../public/fonts/NotoSans-Regular.ttf", import.meta.url));
 it("exports a paginated PDF with embedded Unicode text using the production builder", async () => {
   const bytes = await buildReviewPdf(
@@ -30,4 +30,27 @@ it("reports unsupported glyphs rather than silently dropping note content", asyn
   await expect(buildReviewPdf({ title: "Review", lines: ["🚀"] }, font)).rejects.toThrow(
     "does not support",
   );
+});
+
+it("uses the local UI font for reviews and falls back for unsupported currency symbols", async () => {
+  const sans = readFileSync(new URL("../public/fonts/RethinkSans.ttf", import.meta.url));
+  const load = vi.fn(
+    async (path: string) =>
+      new Response(new Uint8Array(path === "/fonts/RethinkSans.ttf" ? sans : font)),
+  );
+  vi.stubGlobal("fetch", load);
+  try {
+    const [review] = await exportPdf({ title: "Review", lines: ["Net +$10"] });
+    expect(load.mock.calls.flat()).toEqual(["/fonts/RethinkSans.ttf"]);
+    expect((await PDFDocument.load(await review!.blob.arrayBuffer())).getPageCount()).toBe(1);
+    load.mockClear();
+    const [fallback] = await exportPdf({ title: "Review", lines: ["Net +₹10"] });
+    expect(load.mock.calls.flat()).toEqual([
+      "/fonts/RethinkSans.ttf",
+      "/fonts/NotoSans-Regular.ttf",
+    ]);
+    expect((await PDFDocument.load(await fallback!.blob.arrayBuffer())).getPageCount()).toBe(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

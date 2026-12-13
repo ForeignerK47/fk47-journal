@@ -11,6 +11,8 @@ export interface ExportFile {
 }
 const filename = (title: string) =>
   title.replace(/[^a-z0-9_-]/gi, "-").slice(0, 100) || "journal-review";
+class MissingGlyphError extends Error {}
+
 export async function buildReviewPdf(doc: ReviewDocument, fontBytes: ArrayBuffer | Uint8Array) {
   const [{ PDFDocument, rgb }, { default: fontkit }] = await Promise.all([
     import("pdf-lib"),
@@ -25,7 +27,7 @@ export async function buildReviewPdf(doc: ReviewDocument, fontBytes: ArrayBuffer
     ...new Set([...allText].filter((c) => !/\s/.test(c) && !supported.has(c.codePointAt(0)!))),
   ];
   if (missing.length)
-    throw new Error(
+    throw new MissingGlyphError(
       `PDF font does not support these characters: ${missing.slice(0, 8).join(" ")}. Remove them for this export, or export a PNG review.`,
     );
   pdf.setTitle(doc.title);
@@ -78,10 +80,18 @@ export async function buildReviewPdf(doc: ReviewDocument, fontBytes: ArrayBuffer
   );
   return new Uint8Array(await pdf.save());
 }
-export async function exportPdf(doc: ReviewDocument) {
-  const response = await fetch("/fonts/NotoSans-Regular.ttf");
+async function renderPdf(doc: ReviewDocument, font: string) {
+  const response = await fetch(`/fonts/${font}.ttf`);
   if (!response.ok) throw new Error("Could not load the PDF font.");
-  const bytes = await buildReviewPdf(doc, await response.arrayBuffer());
+  return buildReviewPdf(doc, await response.arrayBuffer());
+}
+
+export async function exportPdf(doc: ReviewDocument) {
+  // Keep the wider Unicode coverage for notes outside Rethink Sans's character set.
+  const bytes = await renderPdf(doc, "RethinkSans").catch((error) => {
+    if (!(error instanceof MissingGlyphError)) throw error;
+    return renderPdf(doc, "NotoSans-Regular");
+  });
   return [
     {
       blob: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
@@ -92,6 +102,7 @@ export async function exportPdf(doc: ReviewDocument) {
 
 export async function exportPng(doc: ReviewDocument) {
   await document.fonts.ready;
+  const family = getComputedStyle(document.body).fontFamily;
   // Colors come from the same resolved design tokens the charts paint with,
   // so an exported card matches the active theme.
   const t = readVizTokens();
@@ -99,7 +110,7 @@ export async function exportPng(doc: ReviewDocument) {
     ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Image export is unavailable in this browser.");
   canvas.width = 1200;
-  ctx.font = "24px Arial";
+  ctx.font = `24px ${family}`;
   const lines: string[] = [];
   for (const source of doc.lines.flatMap((s) => s.split("\n"))) {
     let line = "";
@@ -123,16 +134,16 @@ export async function exportPng(doc: ReviewDocument) {
     ctx.fillStyle = t.brand;
     ctx.fillRect(0, 0, 1200, 8);
     ctx.fillStyle = t.inkMuted;
-    ctx.font = "22px Arial";
+    ctx.font = `22px ${family}`;
     ctx.fillText(`TRADE JOURNAL${pages > 1 ? ` · ${i + 1}/${pages}` : ""}`, 80, 70);
     ctx.fillStyle = t.foreground;
-    ctx.font = "bold 38px Arial";
+    ctx.font = `bold 38px ${family}`;
     ctx.fillText(doc.title, 80, 130, 1040);
     ctx.fillStyle = t.inkMuted;
-    ctx.font = "20px Arial";
+    ctx.font = `20px ${family}`;
     ctx.fillText(doc.subtitle ?? "", 80, 174, 1040);
     ctx.fillStyle = t.foreground;
-    ctx.font = "24px Arial";
+    ctx.font = `24px ${family}`;
     chunk.forEach((line, j) => ctx.fillText(line, 80, 244 + j * 38));
     const blob = await new Promise<Blob>((resolve, reject) =>
       canvas.toBlob(
