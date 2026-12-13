@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="apps/web/public/fk47.svg" width="96" alt="The Journal Lab logo" />
+  <img src="apps/web/public/journal-lab.svg" width="96" alt="The Journal Lab logo" />
   <h1>The Journal Lab</h1>
   <p><strong>Your trades. Your data. Your journal.</strong></p>
   <p>Open-source, local-first trading journal with automatic MetaTrader 5 synchronization, trade analytics, performance review and SQLite backups.</p>
@@ -86,7 +86,7 @@ MT5 is the custom automatic synchronization integration of this fork. Other inhe
 
 ```text
 MetaTrader 5 desktop
-  └── LuxJournalSync.mq5 (read-only EA)
+  └── JournalLabSync.mq5 (read-only EA)
         └── HTTP POST + private connection token
               └── 127.0.0.1:3000/api/mt5-sync
                     └── Next.js journal server
@@ -247,14 +247,14 @@ Open the journal in your browser. In the left sidebar click Accounts. Find the M
 Open your broker's MT5 desktop application and sign into your demo trading account. In the top-left menu click File, then Open Data Folder. A File Explorer window opens. Double-click MQL5, then Experts. Leave that window open. Open a second File Explorer window and navigate to the journal folder you extracted earlier. From your journal installation, copy:
 
 ~~~text
-bridges\mt5\LuxJournalSync.mq5
+bridges\mt5\JournalLabSync.mq5
 ~~~
 
 into that Experts folder. To copy it, select the file, press Ctrl+C, switch to the Experts folder and press Ctrl+V. Do not move or delete the original file. The legacy EA filename is retained for compatibility.
 
 ### 7.4 Compile
 
-Switch back to MT5 and press F4 to open MetaEditor. In MetaEditor choose File > Open and select the copied LuxJournalSync.mq5 file in the Experts folder. Press F7 to compile it. Look at the Errors tab at the bottom of MetaEditor. Require zero compilation errors. Review warnings before proceeding. The source distribution does not include a compiled EX5.
+Switch back to MT5 and press F4 to open MetaEditor. In MetaEditor choose File > Open and select the copied JournalLabSync.mq5 file in the Experts folder. Press F7 to compile it. Look at the Errors tab at the bottom of MetaEditor. Require zero compilation errors. Review warnings before proceeding. The source distribution does not include a compiled EX5.
 
 Return to MT5 and refresh Expert Advisors in the Navigator if necessary.
 
@@ -270,7 +270,7 @@ Do not enable DLL imports for this EA. No remote journal URL is supported by the
 
 ### 7.6 Attach and configure
 
-Return to MT5. Open a chart by right-clicking a symbol in Market Watch and selecting Chart Window. Press Ctrl+N to show Navigator if it is hidden. Expand Expert Advisors. If the EA is missing, right-click Expert Advisors and select Refresh. Drag LuxJournalSync onto the chart. In the settings dialog open Inputs and enter the values below. The chart symbol and timeframe do not restrict the account history collected. Configure:
+Return to MT5. Open a chart by right-clicking a symbol in Market Watch and selecting Chart Window. Press Ctrl+N to show Navigator if it is hidden. Expand Expert Advisors. If the EA is missing, right-click Expert Advisors and select Refresh. Drag JournalLabSync onto the chart. In the settings dialog open Inputs and enter the values below. The chart symbol and timeframe do not restrict the account history collected. Configure:
 
 | Input | Value |
 | --- | --- |
@@ -373,7 +373,7 @@ If migration fails, stop the failed installation and restart the original using 
 
 ### 12.1 Automatic backups
 
-Start-Journal.cmd enables SQLite online backup at database startup and refreshes journal-latest.db hourly and preserves the first successful snapshot of each UTC day. The first successful backup for each UTC day is retained indefinitely. The journal-latest.db file is refreshed at startup and hourly after integrity verification. Before an update, an independent verified JournalLab-PreUpdate backup is created. Keep these files private. The legacy LuxJournalSync.mq5 filename is retained for compatibility with existing MT5 installations.
+Start-Journal.cmd enables SQLite online backup at database startup and refreshes journal-latest.db hourly and preserves the first successful snapshot of each UTC day. The first successful backup for each UTC day is retained indefinitely. The journal-latest.db file is refreshed at startup and hourly after integrity verification. Before an update, an independent verified JournalLab-PreUpdate backup is created. Keep these files private. 
 
 Default backup location:
 
