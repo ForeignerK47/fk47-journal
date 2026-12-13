@@ -1,6 +1,6 @@
 <div align="center">
-  <img src="apps/web/public/fk47.svg" width="96" alt="FK47 Journal logo" />
-  <h1>FK47 Journal</h1>
+  <img src="apps/web/public/fk47.svg" width="96" alt="The Journal Lab logo" />
+  <h1>The Journal Lab</h1>
   <p><strong>Your trades. Your data. Your journal.</strong></p>
   <p>Open-source, local-first trading journal with automatic MetaTrader 5 synchronization, trade analytics, performance review and SQLite backups.</p>
   <p>
@@ -53,11 +53,11 @@ This guide assumes you have never installed software from GitHub before. You do 
 
 ## 1. Overview
 
-FK47 Journal is an independent fork of [LuxAlgo Trade Journal](https://github.com/LuxAlgo/trade-journal). It adds a Windows-oriented installation workflow and a native MQL5 Expert Advisor (EA) for read-only MT5 account synchronization while retaining the inherited journal features.
+The Journal Lab is an independent fork of [LuxAlgo Trade Journal](https://github.com/LuxAlgo/trade-journal). It adds a Windows-oriented installation workflow and a native MQL5 Expert Advisor (EA) for read-only MT5 account synchronization while retaining the inherited journal features.
 
 The journal runs on your own computer. Your browser is the interface, not the storage location. The default database is a local SQLite file. No paid journal subscription or hosted journal account is required. Optional external AI or market-data providers may have their own fees and privacy policies.
 
-You download FK47 Journal as a ZIP file. Inside are three Windows command files that install, start and update the journal. You do not need to write code. There is no separate EXE installer or Python bridge.
+You download The Journal Lab as a ZIP file. Inside are three Windows command files that install, start and update the journal. You do not need to write code. There is no separate EXE installer or Python bridge.
 
 ## 2. Features
 
@@ -80,7 +80,7 @@ You download FK47 Journal as a ZIP file. Inside are three Windows command files 
 | Backups | Automatic daily and hourly SQLite snapshots |
 | Updates | Stable-release checking and side-by-side migration |
 
-MT5 is the custom automatic synchronization integration of this fork. Other inherited integrations are not independently certified by FK47 Journal.
+MT5 is the custom automatic synchronization integration of this fork. Other inherited integrations are not independently certified by The Journal Lab.
 
 ## 3. How it works
 
@@ -140,7 +140,7 @@ Node must report version 22 or newer. Use npm.cmd rather than npm in PowerShell 
 
 ### 5.2 Download the journal
 
-Open [FK47 Journal Releases](https://github.com/ForeignerK47/fk47-journal/releases) in your browser. Find the latest published stable release, scroll down to Assets and expand it if necessary. Click each of the two filenames below. Wait for both downloads to finish. Do not select GitHub's automatically generated Source code (zip), because it may not contain the installed-version file.
+Open [The Journal Lab Releases](https://github.com/ForeignerK47/fk47-journal/releases) in your browser. Find the latest published stable release, scroll down to Assets and expand it if necessary. Click each of the two filenames below. Wait for both downloads to finish. Do not select GitHub's automatically generated Source code (zip), because it may not contain the installed-version file.
 
 - FK47-Journal.zip
 - FK47-Journal.zip.sha256
@@ -571,4 +571,4 @@ Additional resources:
 - [Upstream trademark policy](TRADEMARKS.md)
 - [Original LuxAlgo Trade Journal](https://github.com/LuxAlgo/trade-journal)
 
-FK47 Journal is an independent fork, not affiliated with or endorsed by LuxAlgo or MetaQuotes. Original copyright and license notices are retained. The software is provided as-is. It is a recordkeeping and analysis tool, not investment advice or a guarantee of trading performance.
+The Journal Lab is an independent fork, not affiliated with or endorsed by LuxAlgo or MetaQuotes. Original copyright and license notices are retained. The software is provided as-is. It is a recordkeeping and analysis tool, not investment advice or a guarantee of trading performance.
