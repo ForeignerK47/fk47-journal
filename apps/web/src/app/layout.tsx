@@ -8,7 +8,7 @@ import { ThemeProvider } from "@/components/theme";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 
 export const metadata: Metadata = {
-  title: "FK47 Journal",
+  title: "The Journal Lab",
   icons: { icon: "/fk47.svg" },
   description:
     "Independent open-source trading journal — MT5 sync, deep analytics, daily journaling, and AI-native reflection. Self-hosted, free forever.",
