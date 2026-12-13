@@ -1,3 +1,4 @@
+/// <reference types="vitest/jsdom" />
 // @vitest-environment jsdom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -19,6 +20,8 @@ vi.mock("../src/components/page-transition", () => ({ PageTransition: () => null
 it.each(["close button", "menu link", "theme and privacy controls"])(
   "restores focus without sticky tooltips after using mobile navigation via %s",
   async (action) => {
+    // Node can expose a missing or file-backed localStorage. Keep preferences in this test's DOM.
+    vi.stubGlobal("localStorage", jsdom.window.localStorage);
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     vi.stubGlobal("matchMedia", () => ({ addEventListener() {}, removeEventListener() {} }));
     const container = document.body.appendChild(document.createElement("div"));
