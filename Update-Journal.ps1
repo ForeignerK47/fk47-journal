@@ -6,7 +6,7 @@ if (Get-ChildItem -LiteralPath $root -Force -File | Where-Object { $_.Name -like
 if (Get-ChildItem -LiteralPath (Join-Path $root 'apps\web') -Force -File | Where-Object { $_.Name -like '.env*' -and $_.Name -ne '.env.example' }) { throw 'Custom environment files: manual migration required.' }
 if ($env:JOURNAL_DATA_DIR) { throw 'Custom data directory: use a manual backup and update.' }
 $repo = 'ForeignerK47/fk47-journal'
-$headers = @{ 'User-Agent' = 'FK47JournalUpdater' }
+$headers = @{ 'User-Agent' = 'JournalLabUpdater' }
 $release = Invoke-RestMethod -Headers $headers -Uri "https://api.github.com/repos/$repo/releases/latest"
 $tag = $release.tag_name
 if ($release.draft -ne $false -or $release.prerelease -ne $false -or $tag -cnotmatch '^v(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$') { throw 'No stable release found.' }
@@ -20,7 +20,7 @@ if (Test-Path $currentFile) {
 foreach ($name in @('FK47-Journal.zip','FK47-Journal.zip.sha256')) {
  if (@($release.assets | Where-Object { $_.name -ceq $name }).Count -ne 1) { throw 'Missing release asset.' }
 }
-$dest = Join-Path (Split-Path $root -Parent) ("FK47-Journal-" + $tag)
+$dest = Join-Path (Split-Path $root -Parent) ("The-Journal-Lab-" + $tag)
 if (Test-Path $dest) { throw "Update folder already exists: $dest" }
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
 New-Item -ItemType Directory $tmp | Out-Null
@@ -52,7 +52,7 @@ try {
  # Preserve an independent, verified pre-update snapshot outside either installation.
  $backupRoot = Join-Path $env:USERPROFILE 'Downloads\TradingJournalBackups'
  New-Item -ItemType Directory -Force -Path $backupRoot | Out-Null
- $preUpdate = Join-Path $backupRoot ("FK47-PreUpdate-" + [guid]::NewGuid().ToString() + ".db")
+ $preUpdate = Join-Path $backupRoot ("JournalLab-PreUpdate-" + [guid]::NewGuid().ToString() + ".db")
  & node (Join-Path $root 'apps\web\upgrade-snapshot.cjs') (Join-Path $data 'journal.db') $preUpdate
  if ($LASTEXITCODE -ne 0) { throw 'Pre-update backup failed; original installation retained.' }
  Write-Host "Verified pre-update backup: $preUpdate"
