@@ -14,8 +14,8 @@ export function JournalUpdate() {
       if (!response.ok) throw new Error(data.error || "Update request failed");
       if (update) setMessage("Update queued. Follow the CMD window; the original installation is retained.");
       else { setVersion(data); setMessage(!data.supported ? "Use a validated CMD ZIP and Start-Journal.cmd." : data.available ? "Stable update available." : "Up to date."); }
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Update failed"); }
+    } catch (error) { if (!update) setVersion(null); setMessage(error instanceof Error ? error.message : "Update failed"); }
     finally { setBusy(false); }
   }
-  return <div className="space-y-1">{version?.current && <p>Installed: {version.current}</p>}{version?.latest && <p>Latest stable: {version.latest}</p>}<Button variant="outline" size="sm" disabled={busy} onClick={() => void run(false)}>Check for updates</Button>{version?.available && version.supported && <Button size="sm" disabled={busy} onClick={() => void run(true)}>Install update</Button>}{message && <p role="status">{message}</p>}</div>;
+  return <div className="space-y-1">{version?.current && <p>Installed: {version.current}</p>}{version?.latest && <p>Latest stable: {version.latest}</p>}<Button variant="outline" size="sm" disabled={busy} onClick={() => void run(false)}>Check for updates</Button>{version?.available && version.supported && <Button size="sm" disabled={busy} onClick={() => { if (window.confirm("Install the stable update? The journal will stop temporarily and retain your original installation.")) void run(true); }}>Install update</Button>}{message && <p role="status">{message}</p>}</div>;
 }
