@@ -167,6 +167,15 @@ Write-Host "SHA-256 verified"
 
 A checksum detects corruption or mismatch against the published checksum; it is not a digital publisher signature. Only download from the intended repository.
 
+#### If Windows warns about unsigned CMD files
+
+Windows may show **Unknown publisher** or **Windows protected your PC** for the unsigned `Install-Journal.cmd`, `Start-Journal.cmd` or `Update-Journal.cmd` scripts. Cancel the prompt while you check the download.
+
+1. Confirm you downloaded both files from the [official release](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.0.2) and verified the SHA-256 checksum above. **Stop if the values differ.**
+2. In File Explorer, right-click the verified **The-Journal-Lab.zip** and choose **Properties → General**. If **Unblock** appears under Security, check it, then select **Apply → OK**.
+3. Choose **Extract All** into a new, empty folder. If you already extracted the ZIP, repeat extraction into a different empty folder. Preserve your existing installation and data.
+4. If **Unblock** is absent or a warning persists, follow the [Windows troubleshooting steps](docs/windows-installation.md#unsigned-cmd-files). Keep Windows security protections enabled.
+
 ### 5.4 Extract into a new folder
 
 Press Windows+E to open File Explorer. Click Downloads on the left. Find The-Journal-Lab.zip (not the checksum file). Right-click it, choose Extract All, select a new folder such as Downloads\JournalLab-Fresh, and click Extract. Open the extracted folder and then the TradingJournal folder. You should see Install-Journal.cmd, Start-Journal.cmd and Update-Journal.cmd. Alternatively, use these PowerShell commands:

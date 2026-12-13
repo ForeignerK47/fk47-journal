@@ -6,7 +6,30 @@ Use Windows 10/11, Node.js LTS 22 or newer, internet access, and MT5 desktop for
 
 ## B. Download and install
 
-Download the two matching assets from the repository Releases page. In PowerShell run Get-FileHash -Algorithm SHA256 .\The-Journal-Lab.zip and compare all 64 characters with The-Journal-Lab.zip.sha256. Extract into a new directory in your user profile. Double-click Install-Journal.cmd and wait for installation, tests and build. Keep the CMD window open. Visit http://127.0.0.1:3000. Use Start-Journal.cmd on subsequent days. Ctrl+C stops the server.
+1. Download **The-Journal-Lab.zip** and **The-Journal-Lab.zip.sha256** from the [official release](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.0.2). Save both files in the same folder.
+2. Open that folder in File Explorer. Click the address bar, type `powershell` and press Enter. Paste this command and press Enter to compare the files.
+
+   ```powershell
+   $expected = ((Get-Content -LiteralPath '.\The-Journal-Lab.zip.sha256' -Raw -ErrorAction Stop).Trim() -split '\s+')[0]
+   $actual = (Get-FileHash -LiteralPath '.\The-Journal-Lab.zip' -Algorithm SHA256 -ErrorAction Stop).Hash
+   if ($expected -match '^[a-fA-F0-9]{64}$' -and $actual -eq $expected) {
+     Write-Host 'SHA-256 verified'
+   } else {
+     Write-Host 'STOP. Download both files again from the same official release.'
+   }
+   ```
+
+3. Continue only if you see **SHA-256 verified** without errors. The checksum checks the ZIP against the published file. It does not authenticate the publisher.
+4. Read [Unsigned CMD files](#unsigned-cmd-files) before extracting. Right-click the ZIP and choose **Extract All**. Use a new folder in your user profile.
+5. Open **TradingJournal** and double-click **Install-Journal.cmd**. Leave the command window open while the installer runs. Visit http://127.0.0.1:3000. Use **Start-Journal.cmd** on subsequent days. Press **Ctrl+C** to stop the server.
+
+### Unsigned CMD files
+
+The three CMD scripts are unsigned. Windows may mark files downloaded from the internet and show an **Unknown publisher** warning or **Windows protected your PC**. Cancel the prompt and verify the ZIP as described above.
+
+- **Before extraction**, right-click the verified ZIP in File Explorer. Select **Properties → General**. Near the bottom, look for **Security**, check **Unblock** if present, then select **Apply → OK**. Extract into a new, empty folder.
+- **Already extracted?** Keep any existing journal and data intact. Unblocking a ZIP does not change files you already extracted. Extract the verified ZIP again into a separate empty folder. If the ZIP has no **Unblock** option, check **Properties → General** on the specific CMD file in the fresh extraction. Only unblock a script you recognize from that verified package.
+- **Still blocked?** If the option is missing, there may be no download flag to remove. If Windows reports a threat, Smart App Control or an administrator blocks the file, or you are unsure, stop and ask for support. Keep Defender, SmartScreen and other protections enabled. Do not run as administrator or change system-wide security policy.
 
 ## C. Connect MT5
 
@@ -27,7 +50,7 @@ Version 1.0.2 reports backup health under Settings → About and retries failure
 | node not recognized             | Install Node LTS and reopen CMD.                                                                                                                                                |
 | npm.ps1 cannot be loaded        | Use npm.cmd, not npm, in PowerShell.                                                                                                                                            |
 | Unsigned updater script         | Verify the release checksum and use Update-Journal.cmd; it unblocks only its own script. Do not disable system-wide policy. Managed policy may require IT support.              |
-| Windows unsafe download warning | Verify source and checksum before unblocking the downloaded file. Do not bypass warnings for unknown files.                                                                     |
+| Windows unsafe download warning | Follow [Unsigned CMD files](#unsigned-cmd-files). Stop if Windows reports a threat.                                                                                             |
 | pnpm UNKNOWN or EPERM           | Close journal and processes using its files; rerun Install-Journal.cmd. Check disk space and permissions. Copy-mode dependencies are configured. Do not delete the data folder. |
 | Symlink privilege error         | Use the current CMD distribution, which builds without standalone output. Do not enable Developer Mode merely to bypass an unexplained failure.                                 |
 | Folder renamed or moved         | Stop journal and rerun Install-Journal.cmd in the new folder if dependency paths break.                                                                                         |
