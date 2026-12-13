@@ -1,3 +1,4 @@
+import { recordRisk } from "@/server/risk-log";
 import { foreignExecution } from "@/db/bootstrap";
 import { authenticateMt5 } from "@/server/mt5-connections";
 import { recordMt5Levels } from "@/server/mt5-levels";
@@ -74,6 +75,7 @@ export const POST = handler(
         );
         requireValue(!mixed, "Use a new account; do not mix imports.");
         recordMt5Levels(accountId, snapshot, new Date().toISOString());
+        recordRisk(accountId, snapshot, false);
         db.update(accounts)
           .set({ snapshotJson: JSON.stringify(snapshot), lastSyncAt: new Date().toISOString() })
           .where(eq(accounts.id, accountId))
@@ -168,7 +170,13 @@ export const POST = handler(
         { preserveFees: true },
       );
       requireValue(result.skipped === 0, "Incomplete execution import.");
-      if (snapshot) recordMt5Levels(accountId, snapshot, new Date().toISOString());
+      if (snapshot) {
+        recordMt5Levels(accountId, snapshot, new Date().toISOString());
+        recordRisk(accountId, snapshot, !incremental);
+      }
+      db.$client
+        .prepare("UPDATE risk_state SET revision=? WHERE account=?")
+        .run(Date.now(), accountId);
       db.update(accounts)
         .set({
           lastSyncAt: new Date().toISOString(),

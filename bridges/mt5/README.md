@@ -1,5 +1,7 @@
 # The Journal Lab — MT5 Expert Advisor setup
 
+Version 1.100 adds risk readings. Use SyncSeconds = 1 for the default heartbeat. Existing installations may retain older inputs. See the [risk guide](../../docs/risk-management.md).
+
 Do not use on a funded account until CI passes, the EA compiles, demo reconciliation succeeds and your prop firm permits passive EAs.
 
 ## Install
@@ -16,6 +18,10 @@ Follow the [main installation guide](../../README.md#5-installation-from-scratch
 6. Attach the EA to one chart, enter the token and allow algorithmic trading if required by the terminal. The EA contains no order placement functions. Do not enable DLL imports.
 7. Check Experts logs and the journal Accounts page. Compare execution count, timestamps, net P&L, fees and open positions against MT5. Test restart, partial exit, reversal, hedge and SL/TP updates.
 8. Repeat with a separate running terminal and unique token for each account. Disconnect or rotate tokens in the journal as needed.
+
+## Optional Windows build helper
+
+With the official MetaTrader installation on your PC, open PowerShell in this directory and run `./Build-EA.ps1`. If needed, pass `-MetaEditor` followed by the quoted full path to your installed MetaEditor64.exe. The helper uses a fresh temporary directory, prints the compiler log and reports the EX5 path after a clean build. Copy the compiled file into the demo terminal's MQL5/Experts directory and refresh Navigator. The script leaves existing terminals and EA inputs alone. If script execution is restricted or your compiler log uses different wording, use the F7 steps above.
 
 ## Limits
 

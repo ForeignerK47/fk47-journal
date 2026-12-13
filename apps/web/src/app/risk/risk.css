@@ -1,0 +1,120 @@
+.risk {
+  padding: 1.4rem;
+  max-width: 1720px;
+  margin: auto;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.risk section,
+.risk article {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.1rem;
+  background: var(--card);
+  min-width: 0;
+  box-shadow: 0 2px 4px #00000006;
+}
+.risk .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr));
+  gap: 12px;
+}
+.risk .stack {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.risk .bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.risk h2 {
+  font-size: 17px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.risk h1 {
+  font-size: 29px;
+  font-weight: 600;
+  margin-right: auto;
+}
+.risk small,
+.risk label,
+.risk th {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+}
+.risk strong {
+  display: block;
+  font-size: 21px;
+  font-weight: 600;
+  margin: 5px 0;
+  overflow-wrap: anywhere;
+}
+.risk button,
+.risk input,
+.risk select,
+.risk textarea {
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  padding: 8px 11px;
+  border-radius: 8px;
+}
+.risk label > *:not([type="checkbox"]) {
+  display: block;
+  margin-top: 5px;
+  width: 100%;
+}
+.risk button:hover,
+.risk button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--brand);
+  border-color: var(--brand);
+}
+.risk button.primary {
+  background: var(--foreground);
+  color: var(--background);
+}
+.risk table {
+  width: 100%;
+  white-space: nowrap;
+  text-align: right;
+}
+.risk th,
+.risk td {
+  padding: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.risk th:first-child,
+.risk td:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+.risk progress {
+  display: block;
+  width: 100%;
+  margin: 9px 0;
+  height: 10px;
+  accent-color: var(--brand);
+}
+.risk .flag {
+  border-radius: 8px;
+  background: #d9770614;
+  color: light-dark(#904100, #ffb960);
+  padding: 6px 10px;
+}
+.dark .risk .flag {
+  color: #ffc680;
+}
+.risk p {
+  margin: 7px 0;
+}
+.risk .pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+  gap: 16px;
+}

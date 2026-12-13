@@ -1,5 +1,15 @@
 import { requireValue } from "./api";
 const finite = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+function extra<K extends string>(o: unknown, keys: K[]) {
+  const result: Partial<Record<K, number>> = {};
+  for (const k of keys) {
+    const v = (o as Record<string, unknown>)[k];
+    if (v == null) continue;
+    requireValue(finite(v), "Invalid risk reading.");
+    result[k] = v;
+  }
+  return result;
+}
 export function validateMt5Snapshot(value: unknown) {
   const s = value as { balance: unknown; equity: unknown; positions: unknown[] };
   requireValue(
@@ -39,6 +49,9 @@ export function validateMt5Snapshot(value: unknown) {
         finite(p.profit),
       "Invalid MT5 position.",
     );
+    const meta = value as Record<string, unknown>;
+    const currency = (v: unknown) =>
+      typeof v === "string" && /^[A-Z]{3}$/.test(v) ? v : undefined;
     ids.add(p.id);
     return {
       id: p.id,
@@ -49,7 +62,37 @@ export function validateMt5Snapshot(value: unknown) {
       sl: p.sl,
       tp: p.tp,
       profit: p.profit,
+      ...(currency(meta.baseCurrency) ? { baseCurrency: currency(meta.baseCurrency) } : {}),
+      ...(currency(meta.profitCurrency) ? { profitCurrency: currency(meta.profitCurrency) } : {}),
+      ...extra(p, [
+        "forex",
+        "price",
+        "point",
+        "step",
+        "minLot",
+        "maxLot",
+        "perUnit",
+        "slCash",
+        "tpCash",
+        "age",
+        "lotMargin",
+        "quoteAge",
+      ]),
     };
   });
-  return { balance: s.balance, equity: s.equity, positions };
+  return {
+    balance: s.balance,
+    equity: s.equity,
+    positions,
+    ...extra(s, [
+      "margin",
+      "free",
+      "leverage",
+      "call",
+      "stopOut",
+      "mode",
+      "floating",
+      "serverTime",
+    ]),
+  };
 }

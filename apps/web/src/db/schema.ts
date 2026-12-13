@@ -1,4 +1,5 @@
 import {
+  primaryKey,
   blob,
   index,
   integer,
@@ -356,4 +357,38 @@ export const propAudit = sqliteTable(
     createdAt: text("created_at").notNull(),
   },
   (table) => [index("prop_audit_entity").on(table.entityType, table.entityId)],
+);
+
+export const riskState = sqliteTable("risk_state", {
+  account: text("account")
+    .primaryKey()
+    .references(() => accounts.id, { onDelete: "cascade" }),
+  config: text("config"),
+  monitor: text("monitor"),
+  revision: integer("revision"),
+  fullSync: integer("full_sync"),
+  positions: text("positions"),
+  events: text("events"),
+});
+export const riskLog = sqliteTable(
+  "risk_log",
+  {
+    account: text("account")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    minute: integer("minute").notNull(),
+    at: integer("at").notNull(),
+    firstAt: integer("first_at").notNull(),
+    balance: real("balance").notNull(),
+    equity: real("equity").notNull(),
+    high: real("high").notNull(),
+    low: real("low").notNull(),
+    startBalance: real("start_balance").notNull(),
+    startEquity: real("start_equity").notNull(),
+    margin: real("margin"),
+    risk: real("risk"),
+    gap: integer("gap").notNull(),
+    quotes: text("quotes").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.account, t.minute] })],
 );

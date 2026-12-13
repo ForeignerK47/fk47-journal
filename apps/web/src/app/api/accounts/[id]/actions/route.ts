@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { accounts, db, executions, trades } from "@/db";
 import { bad, handler, ok, requireValue } from "@/server/api";
 import { nowIso } from "@/server/ids";
@@ -29,6 +29,8 @@ export const POST = handler(async (request: Request, { params }: Params) => {
       return ok({ archived: false });
     case "clear":
       db.transaction((tx) => {
+        tx.run(sql`DELETE FROM risk_log WHERE account=${id}`);
+        tx.run(sql`DELETE FROM risk_state WHERE account=${id}`);
         tx.delete(trades).where(eq(trades.accountId, id)).run();
         tx.delete(executions).where(eq(executions.accountId, id)).run();
         tx.update(accounts).set({ ibkrSyncTimeZone: null }).where(eq(accounts.id, id)).run();
