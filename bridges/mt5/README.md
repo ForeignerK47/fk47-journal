@@ -8,7 +8,7 @@ Follow the [main installation guide](../../README.md#5-installation-from-scratch
 ## Connect a demo MT5 account
 1. Open Accounts in the journal and create an MT5 connection using exact login, server and currency. Set the broker's historical IANA timezone if known, otherwise use its fixed UTC offset. Never substitute your own local timezone for broker time.
 2. Copy the one-time token privately.
-3. In MT5 select File > Open Data Folder. Copy LuxJournalSync.mq5 from this directory into MQL5/Experts.
+3. In MT5 select File > Open Data Folder. Copy JournalLabSync.mq5 from this directory into MQL5/Experts.
 4. Open MetaEditor (F4), open the EA and compile (F7). Require zero errors.
 5. In MT5 Tools > Options > Expert Advisors, allow WebRequest for http://127.0.0.1:3000.
 6. Attach the EA to one chart, enter the token and allow algorithmic trading if required by the terminal. The EA contains no order placement functions. Do not enable DLL imports.
