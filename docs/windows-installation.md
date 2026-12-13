@@ -6,7 +6,7 @@ Use Windows 10/11, Node.js LTS 22 or newer, internet access, and MT5 desktop for
 
 ## B. Download and install
 
-1. Download **The-Journal-Lab.zip** and **The-Journal-Lab.zip.sha256** from the [official release](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.0.4). Save both files in the same folder.
+1. Download **The-Journal-Lab.zip** and **The-Journal-Lab.zip.sha256** from the [official release](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.1.0). Save both files in the same folder.
 2. Open that folder in File Explorer. Click the address bar, type `powershell` and press Enter. Paste this command and press Enter to compare the files.
 
    ```powershell
