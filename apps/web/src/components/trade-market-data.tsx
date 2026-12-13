@@ -564,7 +564,7 @@ function ReplayChart({
     setError("");
     setReady(false);
     void (async () => {
-      const { Vela, registerNativeIndicator, unregisterNativeIndicator } =
+      const { Vela, resolveTheme, registerNativeIndicator, unregisterNativeIndicator } =
         await import("@luxalgo/vela");
       if (disposed || !host.current) return;
       const type = indicatorType;
@@ -605,7 +605,10 @@ function ReplayChart({
           stop() {},
         }),
       });
-      const dark = () => document.documentElement.classList.contains("dark");
+      const chartTheme = () => ({
+        ...resolveTheme(document.documentElement.classList.contains("dark") ? "dark" : "light"),
+        fontFamily: getComputedStyle(document.body).fontFamily,
+      });
       const instance = new Vela(host.current, {
         symbol: history.symbol,
         timeframe: { "1m": "1", "5m": "5", "15m": "15", "1h": "60", "1d": "1D" }[
@@ -614,7 +617,7 @@ function ReplayChart({
         data: latest.current.bars,
         live: false,
         height: 420,
-        theme: dark() ? "dark" : "light",
+        theme: chartTheme(),
         priceStyle: "candles",
         volume: true,
         drawings: false,
@@ -641,7 +644,7 @@ function ReplayChart({
       update.current = () => {
         void flush();
       };
-      const observer = new MutationObserver(() => instance.setTheme(dark() ? "dark" : "light"));
+      const observer = new MutationObserver(() => instance.setTheme(chartTheme()));
       observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
       cleanup = () => {
         update.current = null;

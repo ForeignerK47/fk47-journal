@@ -98,6 +98,10 @@ function PriceChart({
       const { Vela, registerNativeIndicator, unregisterNativeIndicator } = vela;
       if (disposed || !hostRef.current) return;
 
+      const chartTheme = () => ({
+        ...vela.resolveTheme(dark ? "dark" : "light"),
+        fontFamily: getComputedStyle(document.body).fontFamily,
+      });
       let dark = document.documentElement.classList.contains("dark");
       const sorted = [...executions].sort(
         (a, b) => Date.parse(a.executedAt) - Date.parse(b.executedAt),
@@ -204,7 +208,7 @@ function PriceChart({
       const chart = new Vela(host, {
         symbol: trade.symbol,
         timeframe: timeframeFor(durationMs),
-        theme: dark ? "dark" : "light",
+        theme: chartTheme(),
         height,
         live: false,
         volume: false,
@@ -227,7 +231,7 @@ function PriceChart({
         dark = nextDark;
         profitColor = dark ? "#0ca30c" : "#006300";
         entryColor = trade.direction === "long" ? profitColor : lossColor;
-        chart.setTheme(dark ? "dark" : "light");
+        chart.setTheme(chartTheme());
         // Repaint annotations without recreating the price chart or fetching candles.
         indicator.remove();
         indicator = chart.addNativeIndicator(type);

@@ -70,6 +70,10 @@ export function EChart({
       chartRef.current?.setOption(
         {
           ...option,
+          textStyle: {
+            fontFamily: getComputedStyle(document.body).fontFamily,
+            ...option.textStyle,
+          },
           animation: !motion.matches,
           animationDuration: 850,
           animationDurationUpdate: 0,

@@ -8,6 +8,7 @@ import type { TradeMarketResult } from "../src/lib/market-data";
 
 const chart = vi.hoisted(() => ({ setMarket: vi.fn(), destroy: vi.fn() }));
 vi.mock("@luxalgo/vela", () => ({
+  resolveTheme: () => ({}),
   Vela: class {
     ready = async () => {};
     setMarket = chart.setMarket;

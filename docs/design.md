@@ -4,6 +4,18 @@ Dark-first trading terminal. Tokens live in `apps/web/src/app/globals.css`; char
 resolve them at runtime (`components/charts/tokens.ts`) because ECharts paints to
 canvas, where CSS variables don't reach.
 
+## Typography and appearance
+
+The journal serves both fonts locally from the application build. [Rethink Sans](https://github.com/google/fonts/tree/main/ofl/rethinksans)
+provides weights 400–800 and equal-width digits for the interface and charts.
+[Instrument Serif](https://github.com/google/fonts/tree/main/ofl/instrumentserif) italic
+distinguishes page titles. The font files and their SIL Open Font Licenses live in
+`apps/web/public/fonts`. PDF reviews fall back to Noto Sans when the review includes
+characters outside Rethink Sans.
+
+The navigation footer contains the sun and moon selector and the privacy control.
+The theme choices stack vertically when the desktop sidebar is collapsed.
+
 ## P&L color is never load-bearing
 
 Trader convention demands green profit / red loss, and green/red is the classic
