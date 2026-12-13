@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { newerVersion, stableVersion } from "../src/server/journal-update";
 describe("stable updates", () => {
  it("compares numeric versions without downgrading", () => {
@@ -14,4 +14,27 @@ describe("stable updates", () => {
   expect(()=>stableVersion({...release,prerelease:true})).toThrow();
   expect(()=>stableVersion({...release,assets:[]})).toThrow();
  });
+});
+
+it("coalesces simultaneous checks and caches a successful release", async () => {
+ vi.resetModules();
+ const mock = vi.fn(async () => new Response(JSON.stringify({draft:false,prerelease:false,tag_name:"v1.2.0",assets:[{name:"FK47-Journal.zip"},{name:"FK47-Journal.zip.sha256"}]})));
+ vi.stubGlobal("fetch",mock);
+ try {
+  const {latestRevision} = await import("../src/server/journal-update");
+  expect(await Promise.all([latestRevision(),latestRevision()])).toEqual(["v1.2.0","v1.2.0"]);
+  expect(await latestRevision()).toBe("v1.2.0");
+  expect(mock).toHaveBeenCalledTimes(1);
+ } finally { vi.unstubAllGlobals(); }
+});
+it("backs off repeated rate-limited checks", async () => {
+ vi.resetModules();
+ const mock = vi.fn(async () => new Response("",{status:403,headers:{"x-ratelimit-remaining":"0"}}));
+ vi.stubGlobal("fetch",mock);
+ try {
+  const {latestRevision} = await import("../src/server/journal-update");
+  await expect(latestRevision()).rejects.toThrow("rate limit");
+  await expect(latestRevision()).rejects.toThrow("rate limit");
+  expect(mock).toHaveBeenCalledTimes(1);
+ } finally { vi.unstubAllGlobals(); }
 });
