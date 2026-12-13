@@ -1,4 +1,4 @@
-# FK47 Journal — MT5 Expert Advisor setup
+# The Journal Lab — MT5 Expert Advisor setup
 
 Do not use on a funded account until CI passes, the EA compiles, demo reconciliation succeeds and your prop firm permits passive EAs.
 
