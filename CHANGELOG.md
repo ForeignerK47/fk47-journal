@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [The Journal Lab v1.1.3](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.1.3) — 2026-12-14
+
+- Move auto-close to Today settings. Re-enable it explicitly after upgrading to JournalLabSync 1.201 to close positions at either enabled daily limit.
+- Add commission-aware break-even stops, combined cash targets for same-direction positions in one symbol, signed distances and shorter identifiers.
+- Align position buttons and bulk actions across window sizes and both themes.
+
 ## [The Journal Lab v1.1.2](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.1.2) — 2026-12-14
 
 - Update in place with a verified recovery snapshot and build rollback. Existing installations need the new updater script once.

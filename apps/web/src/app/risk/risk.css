@@ -603,3 +603,46 @@
     text-align: right;
   }
 }
+.risk form.trade-tools {
+  scroll-margin-block: 90px 24px;
+}
+.risk form.trade-tools strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+.risk .bulk-actions button:not(.grip),
+.risk form.trade-tools button:not(.grip) {
+  min-height: 36px;
+  padding-inline: 14px;
+}
+.risk .inline-actions button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+@container (max-width:560px) {
+  .risk .bulk-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-inline: 16px;
+  }
+  .risk .bulk-actions .clear-selection:nth-child(3) {
+    grid-column: 1/-1;
+  }
+  .risk .bulk-actions button:not(.grip),
+  .risk form.trade-tools button:not(.grip),
+  .risk .inline-actions button:not(.grip) {
+    min-height: 44px;
+    padding-inline: 6px;
+  }
+  .risk form.trade-tools button:not(.grip) {
+    flex: 1 1 42%;
+  }
+  .risk form.trade-tools label {
+    flex: 1 1 42%;
+  }
+  .risk form.trade-tools select,
+  .risk form.trade-tools input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}

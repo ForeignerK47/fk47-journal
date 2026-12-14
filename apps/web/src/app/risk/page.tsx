@@ -392,6 +392,9 @@ function Account({
   const ready = !stale && age < 5 && s?.execution === 1 && !busy;
   function manage(rows: Position[], mode: string) {
     showRows(rows);
+    requestAnimationFrame(() =>
+      document.querySelector(".risk form.trade-tools")?.scrollIntoView({ block: "nearest" }),
+    );
     choose(mode);
     notice("");
   }
@@ -660,23 +663,25 @@ function Account({
                 {a.controls.status}
               </div>
             )}
-            {selection.length > 0 && (
-              <div className="trade-tools">
+            {selection.length > 0 && !editingRows.length && (
+              <div className="trade-tools bulk-actions">
                 <button disabled={!ready} onClick={() => manage(selection, "close")}>
-                  Close selected ({selection.length})
+                  Close · {selection.length}
                 </button>
                 <button
                   disabled={!ready || selection.some((p) => p.symbol !== selection[0]?.symbol)}
                   onClick={() => manage(selection, "levels")}
                 >
-                  Edit selected TP/SL
+                  Edit TP/SL
                 </button>
                 {basket(selection) && (
                   <button disabled={!ready} onClick={() => manage(selection, "cash")}>
                     TP/SL · {a.currency}
                   </button>
                 )}
-                <button onClick={() => selectRows([])}>Clear</button>
+                <button className="clear-selection" onClick={() => selectRows([])}>
+                  Clear
+                </button>
               </div>
             )}
             {editingRows.length > 0 && (
