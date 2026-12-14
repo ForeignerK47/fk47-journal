@@ -123,11 +123,24 @@ export const POST = handler(async (req: Request) => {
       milestoneLoss: body.milestoneLoss,
     };
     db.$client
-      .prepare(
-        `insert into risk_state(account,config) values(?,?)
+      .transaction(() => {
+        db.$client
+          .prepare(
+            `insert into risk_state(account,config) values(?,?)
       on conflict(account) do update set config=json_set(coalesce(config,excluded.config),'$.target',?,'$.milestoneLoss',?)`,
-      )
-      .run(body.id, JSON.stringify(config), body.target, body.milestoneLoss);
+          )
+          .run(body.id, JSON.stringify(config), body.target, body.milestoneLoss);
+        if (body.auto !== undefined) {
+          requireValue(
+            typeof body.auto === "boolean" &&
+              req.headers.get("sec-fetch-site") === "same-origin" &&
+              req.headers.get("x-journal-action") === "trade",
+            "Confirm from the dashboard.",
+          );
+          submit(binding, { ...body, kind: "auto" });
+        }
+      })
+      .immediate();
     return ok({ saved: true });
   }
   requireValue(body.config, "Invalid rules.");

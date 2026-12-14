@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { basket, distance, level as cashLevel } from "@/lib/position-levels";
 import { usePrivacy } from "@/components/privacy";
 import { position, clock, type Feed, type Position } from "@/lib/risk";
 import { convertRule, tradingStats, qualifyingDays } from "@/lib/account-rules";
@@ -49,6 +50,7 @@ type Key = keyof typeof limits;
 const keys = Object.keys(limits) as Key[];
 
 function DailyTargets({ a, close }: { a: Feed; close: (saved: boolean) => void }) {
+  const [auto, setAuto] = useState(!!a.controls?.auto);
   const [percent, setPercent] = useState(a.config.percentView && a.initial > 0);
   const [values, setValues] = useState(() =>
     [a.config.target, a.config.milestoneLoss].map((n) =>
@@ -63,11 +65,21 @@ function DailyTargets({ a, close }: { a: Feed; close: (saved: boolean) => void }
     const [target, milestoneLoss] = values.map((v) =>
       percent ? convertRule(Number(v), a.initial, false) : Number(v),
     );
+    if (
+      auto &&
+      !window.confirm(
+        a.name +
+          " · Close ALL open positions at either enabled daily limit? This may trigger immediately.",
+      )
+    ) {
+      setBusy(false);
+      return;
+    }
     try {
       const res = await fetch("/api/risk", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: a.id, scope: "daily", target, milestoneLoss }),
+        headers: { "Content-Type": "application/json", "x-journal-action": "trade" },
+        body: JSON.stringify({ id: a.id, scope: "daily", auto, target, milestoneLoss }),
       });
       if (!res.ok) throw Error((await res.json()).error || "Check the daily targets.");
       close(true);
@@ -122,10 +134,14 @@ function DailyTargets({ a, close }: { a: Feed; close: (saved: boolean) => void }
             </select>
           </label>
         </div>
+        <label className="auto-option">
+          <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
+          Close all positions at the daily profit target or loss limit
+        </label>
         <div className="bar">
           <small role="status">
             {error ||
-              "Targets include open P&L and paid deal costs. Enter 0 to turn either off. Auto-close requires the separate MT5 closer and a matching cash target."}
+              "Targets include open P&L and paid deal costs. Enter 0 to turn either off. Use JournalLabSync 1.201 with Algo Trading enabled."}
           </small>
           <button type="button" onClick={() => close(false)}>
             Cancel
@@ -399,7 +415,30 @@ function Account({
       wait(false);
     }
   }
-  const armed = !stale && c.target > 0 && s?.armedTarget === c.target;
+  const armed =
+    !stale && s?.execution === 1 && s?.armedTarget === c.target && s?.armedLoss === c.milestoneLoss;
+  const status = a.controls?.auto
+    ? armed
+      ? "Auto-close armed"
+      : "Auto-close on · awaiting MT5"
+    : "Auto-close off";
+  function protect(raw: Position) {
+    try {
+      const sl = cashLevel([raw], commissions.positions, 0, true);
+      void send(
+        { kind: "levels", positions: [raw], sl },
+        "Move " +
+          raw.symbol +
+          " #" +
+          raw.id +
+          " SL to " +
+          sl +
+          " to cover paid commissions? Future fees and slippage excluded.",
+      );
+    } catch (e) {
+      notice((e as Error).message);
+    }
+  }
   const money = new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: a.currency,
@@ -491,7 +530,14 @@ function Account({
             <div className="bar">
               <h2>
                 <CalendarDays />
-                Today
+                Today{" "}
+                <span
+                  role="img"
+                  aria-label={status}
+                  title={status}
+                  className={"signal" + (a.controls?.auto ? " enabled" : "")}
+                />
+                {a.controls?.auto && !armed && <small>Awaiting MT5</small>}
               </h2>
               <span className="text-muted-foreground">{today}</span>
               <button
@@ -504,39 +550,6 @@ function Account({
               >
                 <Settings size={17} />
               </button>
-            </div>
-            <div className="trade-tools">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={!!a.controls?.auto}
-                className={a.controls?.auto ? "primary" : ""}
-                disabled={busy || (!a.controls?.auto && (!ready || !c.target))}
-                onClick={() =>
-                  send(
-                    { kind: "auto", auto: !a.controls?.auto, target: c.target },
-                    a.controls?.auto
-                      ? "Turn off automatic closing on the next sync?"
-                      : "Automatically close ALL account positions at " +
-                          cash(c.target) +
-                          " net each day? This may trigger immediately.",
-                  )
-                }
-              >
-                Auto-close · {a.controls?.auto ? "On" : "Off"}
-              </button>
-              <small>
-                {armed
-                  ? "Auto-close armed"
-                  : a.controls?.auto
-                    ? "Awaiting MT5"
-                    : !ready
-                      ? "Connect unified EA and enable Algo Trading"
-                      : !c.target
-                        ? "Set a daily profit target"
-                        : ""}
-              </small>
-              {message && !editingRows.length && <small role="alert">{message}</small>}
             </div>
             <div className="daily">
               <div>
@@ -559,7 +572,7 @@ function Account({
             {(commissions.daily === null ||
               s?.positions.some((p) => commissions.positions.get(p.id) == null)) && (
               <div className="commission-note">
-                Missing commissions? Sync full history with JournalLabSync 1.101.
+                Missing commissions? Sync full history with JournalLabSync 1.201.
               </div>
             )}
             {dailyOpen ? (
@@ -637,6 +650,11 @@ function Account({
                 </small>
               )}
             </div>
+            {message && !editingRows.length && (
+              <div className="trade-tools" role="alert">
+                {message}
+              </div>
+            )}
             {a.controls?.status && (
               <div className="trade-tools" role="status">
                 {a.controls.status}
@@ -653,6 +671,11 @@ function Account({
                 >
                   Edit selected TP/SL
                 </button>
+                {basket(selection) && (
+                  <button disabled={!ready} onClick={() => manage(selection, "cash")}>
+                    TP/SL · {a.currency}
+                  </button>
+                )}
                 <button onClick={() => selectRows([])}>Clear</button>
               </div>
             )}
@@ -667,6 +690,40 @@ function Account({
                   const sl = read("sl"),
                     tp = read("tp"),
                     amount = read("amount");
+                  if (kind === "cash") {
+                    try {
+                      if (!(tp || sl) || tp === 0 || sl === 0)
+                        throw Error("Enter a positive amount or leave one field blank.");
+                      const active = editingRows.map((row) => {
+                        const live = s?.positions.find((v) => v.id === row.id);
+                        if (
+                          !live ||
+                          live.quoteAge == null ||
+                          live.quoteAge < 0 ||
+                          live.quoteAge + age > 60
+                        )
+                          throw Error("Refresh selected quotes.");
+                        return live;
+                      });
+                      const levels = {
+                        tp: tp ? cashLevel(active, commissions.positions, tp, false) : undefined,
+                        sl: sl ? cashLevel(active, commissions.positions, -sl, true) : undefined,
+                      };
+                      void send(
+                        { kind: "levels", positions: editingRows, ...levels },
+                        "Shared TP " +
+                          (levels.tp ?? "unchanged") +
+                          " / SL " +
+                          (levels.sl ?? "unchanged") +
+                          " for " +
+                          editingRows.map((r) => r.symbol + " #" + r.id).join(", ") +
+                          "? Estimated net after paid commissions. Rounding, conversion and execution can change the result.",
+                      );
+                    } catch (e) {
+                      notice((e as Error).message);
+                    }
+                    return;
+                  }
                   const action =
                     kind === "levels"
                       ? "Set TP " + (tp ?? "unchanged") + " / SL " + (sl ?? "unchanged")
@@ -690,13 +747,16 @@ function Account({
                   {editingRows.length === 1
                     ? editingRows[0]!.symbol +
                       " #" +
-                      editingRows[0]!.id +
+                      editingRows[0]!.id.slice(-2) +
                       " · " +
                       editingRows[0]!.quantity +
                       " lots"
                     : editingRows.length + " selected"}
                 </strong>
                 <select aria-label="Action" value={kind} onChange={(e) => choose(e.target.value)}>
+                  {basket(editingRows) && (
+                    <option value="cash">Combined TP/SL · {a.currency}</option>
+                  )}
                   <option value="close">Full close</option>
                   {editingRows.length === 1 && (
                     <>
@@ -708,15 +768,21 @@ function Account({
                     <option value="levels">Edit TP / SL</option>
                   )}
                 </select>
-                {kind === "levels" ? (
+                {kind === "levels" || kind === "cash" ? (
                   <>
                     <label>
-                      TP <input name="tp" type="number" min="0" step="any" />
+                      TP {kind === "cash" ? a.currency : ""}{" "}
+                      <input key={kind + "tp"} name="tp" type="number" min="0" step="any" />
                     </label>
                     <label>
-                      SL <input name="sl" type="number" min="0" step="any" />
+                      SL {kind === "cash" ? a.currency : ""}{" "}
+                      <input key={kind + "sl"} name="sl" type="number" min="0" step="any" />
                     </label>
-                    <small>Absolute prices · blank keeps current · 0 removes</small>
+                    <small>
+                      {kind === "cash"
+                        ? "Combined net amounts after paid commissions · positive values · blank keeps current"
+                        : "Absolute prices · blank keeps current · 0 removes"}
+                    </small>
                   </>
                 ) : (
                   kind !== "close" && (
@@ -758,7 +824,7 @@ function Account({
                       return (
                         <tr key={p.id}>
                           <th scope="row">
-                            <label>
+                            <label className="position-name">
                               <input
                                 type="checkbox"
                                 checked={selection.some((v) => v.id === raw.id)}
@@ -770,14 +836,29 @@ function Account({
                                   )
                                 }
                               />{" "}
-                              {p.symbol} · {raw.side} #{raw.id}
+                              <b>{p.symbol}</b>
+                              <span className={raw.side === "buy" ? "positive" : "negative"}>
+                                {raw.side}
+                              </span>
+                              <small>#{raw.id.slice(-2)}</small>
                             </label>
                             <div className="trade-tools inline-actions">
-                              <button disabled={!ready} onClick={() => manage([raw], "close")}>
-                                Close
-                              </button>
                               <button disabled={!ready} onClick={() => manage([raw], "levels")}>
                                 TP/SL
+                              </button>
+                              <button
+                                disabled={!ready || !live}
+                                title="Break even after paid commission"
+                                onClick={() => protect(raw)}
+                              >
+                                BE
+                              </button>
+                              <button
+                                disabled={!ready}
+                                className="exit-position"
+                                onClick={() => manage([raw], "close")}
+                              >
+                                Close
                               </button>
                             </div>
                           </th>
@@ -787,10 +868,33 @@ function Account({
                             live ? p.price : "—",
                             p.tp || "—",
                             p.sl || "—",
-                            live ? pnl(p.tpValue) : "—",
-                            live ? pnl(p.slValue) : "—",
+                            live ? (
+                              <>
+                                {pnl(p.tpValue)}
+                                <small className="pips">
+                                  {live && p.tpValue != null && distance(raw, p.tp)}
+                                </small>
+                              </>
+                            ) : (
+                              "—"
+                            ),
+                            live ? (
+                              <>
+                                {pnl(p.slValue)}
+                                <small className="pips">
+                                  {live && p.slValue != null && distance(raw, p.sl)}
+                                </small>
+                              </>
+                            ) : (
+                              "—"
+                            ),
                             cash(commissions.positions.get(p.id)),
-                            pnl(p.profit),
+                            <>
+                              {pnl(p.profit)}
+                              <small className="pips">
+                                {live && p.profit != null && distance(raw, p.price)}
+                              </small>
+                            </>,
                           ].map((value, i) => (
                             <td key={columns[i + 1]} data-label={columns[i + 1]}>
                               {value}

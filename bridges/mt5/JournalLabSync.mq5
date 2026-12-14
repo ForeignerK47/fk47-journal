@@ -1,15 +1,15 @@
 #property strict
-#property version "1.200"
+#property version "1.201"
 #property description "The Journal Lab - MT5 synchronization and position management"
 #include <Trade/Trade.mqh>
 CTrade trade;
 string key="";
 long ack=0,failedCount=0;
 ulong validUntil=0;
-double ConfirmedProfitTarget=0;
+double ConfirmedProfitTarget=0,ConfirmedLoss=0;
 bool pending=false;
 ulong retryAt=0;
-datetime triggeredDay=0;
+
 input ulong MaxDeviationPoints=10;
 input string JournalUrl="http://127.0.0.1:3000/api/mt5-sync";
 input string SyncToken="";
@@ -44,7 +44,7 @@ void OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &
 
 string TargetKey(){return "JL."+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"."+AccountInfoString(ACCOUNT_SERVER)+".";}
 void ShareSession(string headers){
- ConfirmedProfitTarget=0;validUntil=0;
+ ConfirmedProfitTarget=0;ConfirmedLoss=0;validUntil=0;
  if(StringLen(key)>50 || key!=TargetKey())return;
  string lines[];
  int count=StringSplit(headers,'\n',lines);
@@ -54,16 +54,23 @@ void ShareSession(string headers){
   StringToLower(line);
   if(StringFind(line,"x-journal-session:")!=0)continue;
   string fields[];
-  if(StringSplit(StringSubstr(line,StringLen("x-journal-session:")),'|',fields)!=4)return;
+  if(StringSplit(StringSubstr(line,StringLen("x-journal-session:")),'|',fields)!=5)return;
   if(!GlobalVariableSet(key+"from",StringToDouble(fields[0])))return;
   if(!GlobalVariableSet(key+"until",StringToDouble(fields[1])))return;
   if(!GlobalVariableSet(key+"goal",StringToDouble(fields[2])))return;
   if(!GlobalVariableSet(key+"day",StringToDouble(fields[3])))return;
   ConfirmedProfitTarget=StringToDouble(fields[2]);
+  ConfirmedLoss=StringToDouble(fields[4]);
   validUntil=GetTickCount64()+5000;
   GlobalVariableSet(key+"seen",(double)TimeLocal());
   return;
  }
+}
+double PipSize(string sym,long calc){
+ long digits=SymbolInfoInteger(sym,SYMBOL_DIGITS);
+ if(calc==SYMBOL_CALC_MODE_FOREX || calc==SYMBOL_CALC_MODE_FOREX_NO_LEVERAGE)
+  return SymbolInfoDouble(sym,SYMBOL_POINT)*((digits==3 || digits==5)?10:1);
+ return SymbolInfoDouble(sym,SYMBOL_TRADE_TICK_SIZE);
 }
 void Sync()
 {
@@ -127,7 +134,8 @@ void Sync()
  double recent=(double)TimeLocal()-armedAt;
  body+="],\"snapshot\":{\"balance\":"+Num(AccountInfoDouble(ACCOUNT_BALANCE))+",\"equity\":"+Num(AccountInfoDouble(ACCOUNT_EQUITY))
  +",\"execution\":"+IntegerToString(Allowed()?1:0)+",\"ack\":"+IntegerToString(ack)+",\"failed\":"+IntegerToString(failedCount)
- +",\"triggerStart\":"+Num(GlobalVariableGet(key+"hitDay"))+
+ +",\"dual\":1,\"armedLoss\":"+Num(recent>=0 && recent<=3 ? GlobalVariableGet(key+"armedLoss") : 0)+
+ ",\"triggerStart\":"+Num(GlobalVariableGet(key+"hitDay"))+
  ",\"triggerTarget\":"+Num(GlobalVariableGet(key+"hitGoal"))+
  ",\"armedTarget\":"+Num(recent>=0 && recent<=3 ? GlobalVariableGet(key+"armed") : 0)+
 ",\"serverTime\":"+IntegerToString(TimeTradeServer())+
@@ -163,6 +171,9 @@ void Sync()
    ",\"price\":"+Num(price)+
    ",\"age\":"+IntegerToString(TimeTradeServer()-PositionGetInteger(POSITION_TIME))+
    ",\"quoteAge\":"+IntegerToString(TimeTradeServer()-SymbolInfoInteger(sym,SYMBOL_TIME))+
+   ",\"tickSize\":"+Num(tick)+
+   ",\"profitUnit\":"+(tick>0?Num(SymbolInfoDouble(sym,SYMBOL_TRADE_TICK_VALUE_PROFIT)/tick):"null")+
+   ",\"pipSize\":"+Num(PipSize(sym,calc))+
    ",\"perUnit\":"+(tick>0 && unit>0?Num(unit/tick):"null")+
    ",\"point\":"+Num(SymbolInfoDouble(sym,SYMBOL_POINT))+
    ",\"step\":"+Num(SymbolInfoDouble(sym,SYMBOL_VOLUME_STEP))+
@@ -189,7 +200,7 @@ void Sync()
 bool Allowed(){
  return TerminalInfoInteger(TERMINAL_CONNECTED)&&TerminalInfoInteger(TERMINAL_TRADE_ALLOWED)&&MQLInfoInteger(MQL_TRADE_ALLOWED)&&AccountInfoInteger(ACCOUNT_TRADE_ALLOWED)&&AccountInfoInteger(ACCOUNT_TRADE_EXPERT);
 }
-bool Matches(){return Allowed() && key==TargetKey() && ConfirmedProfitTarget>0 && GetTickCount64()<validUntil;}
+bool Matches(){return Allowed() && key==TargetKey() && (ConfirmedProfitTarget>0 || ConfirmedLoss>0) && GetTickCount64()<validUntil;}
 bool ExecuteOne(string row){
  string f[];
  if(StringSplit(row,',',f)!=10 || key!=TargetKey() || !Allowed())return false;
@@ -278,18 +289,26 @@ void CheckTarget(){
  double goal=GlobalVariableGet(key+"goal");
  if(seen<=0 || TimeLocal()<seen || TimeLocal()-seen>5 || seen!=GlobalVariableGet(key+"seen")
  || start<=0 || now<start || now>=until || day<=0 || goal!=ConfirmedProfitTarget)return;
- if(triggeredDay!=day || GlobalVariableGet(key+"hitGoal")!=goal){
-  triggeredDay=day;
-  pending=GlobalVariableGet(key+"pendingDay")==day && GlobalVariableGet(key+"hitGoal")==goal;
- }
+ double prior=GlobalVariableGet(key+"hitGoal");
+ bool sameLimit=(goal>0 && prior==goal)||(ConfirmedLoss>0 && prior==-ConfirmedLoss);
+ pending=GlobalVariableGet(key+"pendingDay")==day && sameLimit;
+ GlobalVariableSet(key+"armedLoss",ConfirmedLoss);
  GlobalVariableSet(key+"armed",goal);
  GlobalVariableSet(key+"armedAt",(double)TimeLocal());
  if(!pending){
-  if(GlobalVariableGet(key+"hitDay")==day && GlobalVariableGet(key+"hitGoal")==goal)return;
+  bool doneProfit=goal<=0 || (GlobalVariableGet(key+"profitDay")==day && GlobalVariableGet(key+"profitGoal")==goal);
+  bool doneLoss=ConfirmedLoss<=0 || (GlobalVariableGet(key+"lossDay")==day && GlobalVariableGet(key+"lossGoal")==ConfirmedLoss);
+  if(doneProfit && doneLoss)return;
   double net=0;
-  if(!CurrentNet(start,now,net) || net+1e-8<goal)return;
+  if(!CurrentNet(start,now,net))return;
+  bool profitHit=!doneProfit && goal>0 && net+1e-8>=goal;
+  bool lossHit=!doneLoss && ConfirmedLoss>0 && net-1e-8<=-ConfirmedLoss;
+  if(!profitHit && !lossHit)return;
   pending=true;
-  GlobalVariableSet(key+"hitGoal",goal);
+  retryAt=0;
+  GlobalVariableSet(key+(profitHit?"profitDay":"lossDay"),(double)day);
+  GlobalVariableSet(key+(profitHit?"profitGoal":"lossGoal"),profitHit?goal:ConfirmedLoss);
+  GlobalVariableSet(key+"hitGoal",profitHit?goal:-ConfirmedLoss);
   GlobalVariableSet(key+"pendingDay",(double)day);
   GlobalVariableSet(key+"hitDay",(double)day);
   GlobalVariablesFlush();

@@ -6,7 +6,7 @@ import { getSetting, setSetting } from "./settings";
 import { randomInt } from "node:crypto";
 type State = { auto?: boolean; wire?: string; expires?: number; seq?: number; status?: string };
 function key(b: Mt5Binding) {
-  return "execution:" + b.accountId + ":" + b.hash.slice(0, 16);
+  return "execution-v2:" + b.accountId + ":" + b.hash.slice(0, 16);
 }
 function read(b: Mt5Binding): State {
   return JSON.parse(getSetting(key(b)) || "{}");
@@ -23,12 +23,15 @@ export function controls(b: Mt5Binding) {
         ? s.wire
           ? "Expired before delivery"
           : "Result unknown · check MT5"
-        : s.status,
+        : s.status?.startsWith("MT5 confirmed")
+          ? undefined
+          : s.status,
   };
 }
 type Action = {
   auto?: boolean;
   target?: number;
+  milestoneLoss?: number;
   kind: string;
   positions: Position[];
   amount?: number;
@@ -113,15 +116,16 @@ export function submit(b: Mt5Binding, a: Action) {
       const live: Snapshot = JSON.parse(row?.s || "null");
       requireValue(
         row && Math.abs(Date.now() - Date.parse(row.atime)) < 5000 && live?.execution === 1,
-        "Connect the unified EA with Algo Trading enabled.",
+        "Connect JournalLabSync 1.201 with Algo Trading enabled.",
       );
       if (a.kind === "auto") {
         requireValue(
           a.auto === true &&
-            a.target &&
-            a.target > 0 &&
+            live.dual === 1 &&
+            ((a.target ?? 0) > 0 || (a.milestoneLoss ?? 0) > 0) &&
+            a.milestoneLoss === JSON.parse(row.config || "{}")?.milestoneLoss &&
             a.target === JSON.parse(row.config || "{}")?.target,
-          "Review your saved target.",
+          "Check JournalLabSync 1.201 and set at least one positive daily limit.",
         );
         state.auto = true;
       } else {
@@ -153,6 +157,6 @@ export function dispatch(b: Mt5Binding, s?: Snapshot) {
       state.expires = Date.now() + 30000;
       save(b, state);
     }
-    return { command, auto: state.auto === true && s?.execution === 1 };
+    return { command, auto: state.auto === true && s?.execution === 1 && s.dual === 1 };
   })();
 }

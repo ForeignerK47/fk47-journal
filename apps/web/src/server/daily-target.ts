@@ -24,8 +24,14 @@ export function brokerSeconds(t: number, b: Pick<Mt5Binding, "offset" | "zone">)
   return Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!, p.second!) / 1000;
 }
 export function dailyHeader(c: Rules, b: Mt5Binding, now: number) {
-  if (!c.target) return "0";
+  if (!c.target && !c.milestoneLoss) return "0";
   const start = sessionStart(c.zone, c.reset, now);
   const end = Math.round(clock(c.zone, c.reset).next(now) / 60000) * 60000;
-  return [brokerSeconds(start, b), brokerSeconds(end, b), c.target, start / 1000].join("|");
+  return [
+    brokerSeconds(start, b),
+    brokerSeconds(end, b),
+    c.target,
+    start / 1000,
+    c.milestoneLoss || 0,
+  ].join("|");
 }

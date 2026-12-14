@@ -49,6 +49,7 @@ it("stores scoped readings and changes, enforces request origin, filters account
             balance: 10000,
             equity: 10000 + sl,
             execution: 1,
+            dual: 1,
             positions: [
               {
                 id: "1",
@@ -117,8 +118,17 @@ it("stores scoped readings and changes, enforces request origin, filters account
   expect(() => encode({ positions: mixed, kind: "levels", sl: 1 }, mixed)).toThrow();
   expect((await post({ kind: "auto", auto: true, target: 99 })).status).toBe(400);
   await write(origin, { ...defaults, target: 100 });
-  expect((await post({ kind: "auto", auto: true, target: 100 })).status).toBe(200);
+  expect((await post({ kind: "auto", auto: true, target: 100, milestoneLoss: 0 })).status).toBe(
+    200,
+  );
   expect(dispatch(b, body[0].s).auto).toBe(true);
+  expect(dispatch(b, { ...body[0].s, dual: undefined }).auto).toBe(false);
+  expect((await post({ scope: "daily", auto: true, target: 0, milestoneLoss: 50 })).status).toBe(
+    200,
+  );
+  expect((await post({ scope: "daily", auto: true, target: 0, milestoneLoss: 0 })).status).toBe(
+    400,
+  );
   await post({ kind: "auto", auto: false });
   expect(dispatch(b, body[0].s).auto).toBe(false);
   const today = new Date().toISOString().slice(0, 10);

@@ -77,4 +77,4 @@ Version 1.0.2 and later report backup health under Settings → About and retrie
 
 Stop the server, remove the EA from its chart if no longer needed, preserve database and external backups, then delete only the intended installation directory. Node.js can be uninstalled separately if no other applications need it.
 
-The optional [MT5 profit closer](../bridges/mt5/README.md#position-controls) is part of JournalLabSync 1.200 and requires activation under Today. It can close all positions on the account. Test on demo first.
+The optional [MT5 profit closer](../bridges/mt5/README.md#position-controls) is part of JournalLabSync 1.201 and requires activation under Today. It can close all positions on the account. Test on demo first.
