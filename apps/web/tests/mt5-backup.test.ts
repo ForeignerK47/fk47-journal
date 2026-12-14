@@ -1,9 +1,13 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import Database from "better-sqlite3";
 import { mkdtempSync, rmSync, readdirSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { dailyBackup } from "../src/db/backup";
+
+// Windows installer runs can take over five seconds for SQLite backup and verification.
+if (process.platform === "win32") vi.setConfig({ testTimeout: 30000 });
+
 it("backs up committed WAL data without replacing the daily copy", async () => {
   const dir = mkdtempSync(join(tmpdir(), "journal-backup-"));
   const db = new Database(join(dir, "journal.db"));
