@@ -80,6 +80,10 @@ export const defaults = {
   reset: "00:00",
   basis: "Balance",
   trail: "Static",
+  dailyTrail: "Static",
+  lockTrigger: 0,
+  lockFloor: 0,
+  milestoneLoss: 0,
   date: "",
   from: "00:00",
   until: "00:00",
@@ -99,6 +103,7 @@ export type Monitor = {
   day: string;
   high: number;
   endHigh: number;
+  highBalance?: number;
   lastBalance: number;
   highDay: number;
   lowDay: number;

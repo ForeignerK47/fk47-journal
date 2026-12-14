@@ -8,13 +8,6 @@
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
-.risk section {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  min-width: 0;
-  overflow: hidden;
-}
 .risk .bar {
   display: flex;
   align-items: center;
@@ -111,7 +104,7 @@
 .risk fieldset {
   min-width: 0;
 }
-.risk :is(button, input, select) {
+.risk :is(button:not(.grip), input, select) {
   color: var(--foreground);
   background: var(--background);
   border: 1px solid var(--border);
@@ -129,7 +122,7 @@
   width: 100%;
   margin-top: 6px;
 }
-.risk button {
+.risk button:not(.grip) {
   cursor: pointer;
   font-weight: 500;
 }
@@ -156,4 +149,76 @@
   .risk .summary > div {
     padding: 0 10px;
   }
+}
+.risk section .bar {
+  padding: 14px 20px 14px 36px;
+}
+.risk h2,
+.risk .summary > div > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.risk h2 {
+  font-size: 16px;
+}
+.risk :is(.summary, h2) svg {
+  width: 15px;
+  height: 15px;
+  color: var(--muted-foreground);
+  flex: none;
+}
+.risk .summary,
+.risk .daily {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+  row-gap: 12px;
+}
+.risk .summary {
+  padding: 18px 0 18px 16px;
+}
+.risk .daily {
+  padding: 4px 0 16px 16px;
+}
+.risk .daily > div,
+.risk .summary > div {
+  padding: 0 20px;
+}
+.risk .daily strong {
+  font-size: 21px;
+}
+.risk .daily > div + div {
+  border-left: 1px solid var(--border);
+}
+.risk .milestones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  padding: 14px 24px 14px 36px;
+  gap: 20px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.risk progress {
+  width: 100%;
+  height: 5px;
+  display: block;
+  margin-top: 8px;
+  border: none;
+  border-radius: 6px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--accent);
+  --fill: var(--profit-fill);
+}
+.risk progress[aria-label="Loss limit"] {
+  --fill: var(--loss);
+}
+.risk progress::-webkit-progress-bar {
+  background: var(--accent);
+}
+.risk progress::-webkit-progress-value {
+  background: var(--fill);
+}
+.risk progress::-moz-progress-bar {
+  background: var(--fill);
 }

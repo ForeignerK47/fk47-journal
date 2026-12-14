@@ -3,11 +3,36 @@ import { useEffect, useMemo, useState } from "react";
 import { usePrivacy } from "@/components/privacy";
 import { position, clock, type Feed } from "@/lib/risk";
 import { convertRule, tradingStats, qualifyingDays } from "@/lib/account-rules";
+import { Cards } from "./cards";
+import { CardTitle } from "@/components/ui/card";
+import {
+  Wallet,
+  Scale,
+  Activity,
+  CircleDollarSign,
+  ChartNoAxesCombined,
+  CalendarDays,
+  SlidersHorizontal,
+  Layers3,
+} from "lucide-react";
+import { floors, consistencyGap } from "@/lib/account-rules";
 import "./risk.css";
+const models: Record<string, string> = {
+  Static: "Static",
+  Equity: "Intraday trailing",
+  "End of day": "EOD trailing",
+  Locked: "Lock after profit target",
+};
 
 const pct = (x: number) => x.toLocaleString("en-US", { maximumFractionDigits: 4 }) + "%";
 const color = (x: number) => (x > 0 ? "positive" : x < 0 ? "negative" : "");
-const limits = { profit: "Profit target", daily: "Daily loss limit", total: "Max loss limit" };
+const limits = {
+  profit: "Profit target",
+  daily: "Daily loss limit",
+  total: "Max loss limit",
+  target: "Personal daily profit target",
+  milestoneLoss: "Personal daily loss limit",
+};
 type Key = keyof typeof limits;
 const keys = Object.keys(limits) as Key[];
 
@@ -21,6 +46,10 @@ function Editor({ a, close }: { a: Feed; close: (saved: boolean) => void }) {
         keys.map((k) => [k, String(percent ? convertRule(c[k], a.initial, true) : c[k])]),
       ) as Record<Key, string>,
   );
+  const [dailyTrail, setDaily] = useState(c.dailyTrail);
+  const [trail, setOverall] = useState(c.trail);
+  const [trigger, setTrigger] = useState(String(c.lockTrigger || ""));
+  const [locked, setLocked] = useState(String(c.lockFloor || ""));
   const [best, cap] = useState(String(c.best || ""));
   const [days, count] = useState(String(c.days || ""));
   const [gain, threshold] = useState(String(c.dayGainPercent || ""));
@@ -47,6 +76,10 @@ function Editor({ a, close }: { a: Feed; close: (saved: boolean) => void }) {
     say("");
     const config = {
       ...c,
+      dailyTrail,
+      trail,
+      lockTrigger: Number(trigger),
+      lockFloor: Number(locked),
       best: consistent ? Number(best) : 0,
       days: minimum ? Number(days) : 0,
       dayGainPercent: minimum && byGain ? Number(gain) : 0,
@@ -68,6 +101,22 @@ function Editor({ a, close }: { a: Feed; close: (saved: boolean) => void }) {
       say(e instanceof Error ? e.message : "Unable to save.");
       busy(false);
     }
+  }
+  function model(label: string, value: string, change: (v: string) => void, overall = false) {
+    return (
+      <label>
+        {label}
+        <select value={value} onChange={(e) => change(e.target.value)}>
+          {Object.entries(models)
+            .filter(([k]) => overall || k !== "Locked")
+            .map(([k, name]) => (
+              <option key={k} value={k}>
+                {name}
+              </option>
+            ))}
+        </select>
+      </label>
+    );
   }
   function choice(label: string, on: boolean, change: (x: boolean) => void) {
     return (
@@ -112,7 +161,10 @@ function Editor({ a, close }: { a: Feed; close: (saved: boolean) => void }) {
     >
       <fieldset disabled={saving}>
         <div className="bar">
-          <h2>Account rules</h2>
+          <h2>
+            <SlidersHorizontal />
+            Account rules
+          </h2>
           <select
             aria-label="Rule units"
             value={percent ? "percent" : "cash"}
@@ -126,7 +178,7 @@ function Editor({ a, close }: { a: Feed; close: (saved: boolean) => void }) {
         </div>
         <div className="inputs">
           {input("Starting balance (" + a.currency + ")", initial, start, 0.01)}
-          {keys.map((k) => (
+          {keys.slice(0, 3).map((k) => (
             <div key={k}>
               {input(limits[k] + " (" + (percent ? "%" : a.currency) + ")", values[k], (v) =>
                 set({ ...values, [k]: v }),
@@ -135,6 +187,23 @@ function Editor({ a, close }: { a: Feed; close: (saved: boolean) => void }) {
           ))}
         </div>
         <div className="inputs">
+          {model("Daily loss type", dailyTrail, setDaily)}
+          {model("Overall loss type", trail, setOverall, true)}
+          {trail === "Locked" && (
+            <>
+              {input("Profit to trigger lock (" + a.currency + ")", trigger, setTrigger, 0.01)}
+              {input("Locked balance floor (" + a.currency + ")", locked, setLocked, 0.01)}
+            </>
+          )}
+        </div>
+        <div className="inputs">
+          {keys.slice(3).map((k) => (
+            <div key={k}>
+              {input(limits[k] + " (" + (percent ? "%" : a.currency) + ")", values[k], (v) =>
+                set({ ...values, [k]: v }),
+              )}
+            </div>
+          ))}
           {choice("Consistency rule", consistent, enableCap)}
           {consistent && input("Best day cap (%)", best, cap, 0.000001, 100)}
         </div>
@@ -181,7 +250,13 @@ function Account({
 }) {
   const { s, config: c, initial } = a;
   const [editing, edit] = useState(false);
-  const stats = useMemo(() => tradingStats(a.trades, c.zone, c.reset), [a.trades, c.zone, c.reset]);
+  const today = clock(c.zone, c.reset).day(now);
+  const stats = useMemo(
+    () => tradingStats(a.trades, c.zone, c.reset, today),
+    [a.trades, c.zone, c.reset, today],
+  );
+  const gap = consistencyGap(stats.best, stats.total, c.best);
+  const net = stats.profit + stats.loss;
   const days = qualifyingDays(stats, c.dayGainPercent, initial);
   const age = (now - (a.samples.at(-1)?.at ?? 0)) / 1000;
   const stale = err || !s || age > c.stale || age < 0;
@@ -203,23 +278,7 @@ function Account({
     );
   const amount = (x: number) => (c.percentView && initial > 0 ? pct((x * 100) / initial) : cash(x));
   const overall = s && initial > 0 ? s.balance - initial : null;
-  const today = clock(c.zone, c.reset).day(now);
-  const base =
-    c.date === today && c.reference
-      ? c.reference
-      : a.monitor?.day === today
-        ? a.monitor.base
-        : null;
-  const anchor =
-    c.trail === "Static"
-      ? initial
-      : Math.max(
-          initial,
-          c.peak,
-          (c.trail === "Equity" ? a.monitor?.high : a.monitor?.endHigh) ?? 0,
-        );
-  const floor =
-    c.trail !== "Static" && c.lock ? Math.min(c.lock, anchor - c.total) : anchor - c.total;
+  const level = floors(c, initial, a.monitor, today, s?.balance ?? 0);
   const remaining = (limit: number, level: number | null) =>
     limit && level != null && s && !stale
       ? s.equity < level
@@ -236,142 +295,264 @@ function Account({
     );
   }
   return (
-    <>
-      <section className="summary">
-        <div>
-          Balance<strong>{cash(s?.balance)}</strong>
-        </div>
-        <div>
-          Equity<strong>{cash(s?.equity)}</strong>
-        </div>
-        <div>
-          Open P&L<strong>{pnl(s?.floating)}</strong>
-        </div>
-        <div>
-          Overall P&L<strong>{pnl(overall)}</strong>
-        </div>
-      </section>
-      <section>
-        <div className="bar">
-          <h2>Open positions</h2>
-          {stale && (
-            <small role="status">
-              {err
-                ? "Connection lost · Retrying…"
-                : s
-                  ? "Last snapshot · Data stale"
-                  : "Waiting for MT5"}
-            </small>
-          )}
-        </div>
-        {s?.positions.length ? (
-          <div className="overflow-auto">
-            <table>
-              <thead>
-                <tr>
-                  {[
-                    "Symbol",
-                    "Lots",
-                    "Entry price",
-                    "Current price",
-                    "TP",
-                    "SL",
-                    "Gain at TP",
-                    "Loss at SL",
-                    "P&L",
-                  ].map((h) => (
-                    <th key={h}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {s.positions.map((raw) => {
-                  const p = position(raw);
-                  const live =
-                    !stale &&
-                    p.price != null &&
-                    p.price > 0 &&
-                    p.quoteAge != null &&
-                    p.quoteAge >= 0 &&
-                    p.quoteAge + age <= 60;
-                  return (
-                    <tr key={p.id}>
-                      <th scope="row">{p.symbol}</th>
-                      <td>{p.quantity}</td>
-                      <td>{p.entry}</td>
-                      <td>{live ? p.price : "—"}</td>
-                      <td>{p.tp || "—"}</td>
-                      <td>{p.sl || "—"}</td>
-                      <td>{live ? pnl(p.tpValue) : "—"}</td>
-                      <td>{live ? pnl(p.slValue) : "—"}</td>
-                      <td>{pnl(p.profit)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+    <Cards
+      account={a.id}
+      items={{
+        summary: (
+          <div className="summary">
+            <div>
+              <CardTitle>
+                <Wallet />
+                Balance
+              </CardTitle>
+              <strong>{cash(s?.balance)}</strong>
+            </div>
+            <div>
+              <CardTitle>
+                <Scale />
+                Equity
+              </CardTitle>
+              <strong>{cash(s?.equity)}</strong>
+            </div>
+            <div>
+              <CardTitle>
+                <Activity />
+                Open P&L
+              </CardTitle>
+              <strong>{pnl(s?.floating)}</strong>
+            </div>
+            <div>
+              <CardTitle>
+                <CircleDollarSign />
+                Overall P&L
+              </CardTitle>
+              <strong>{pnl(overall)}</strong>
+            </div>
+            {c.best > 0 && (
+              <div>
+                <CardTitle>
+                  <ChartNoAxesCombined />
+                  Consistency
+                </CardTitle>
+                <strong>{stats.consistency == null ? "—" : pct(stats.consistency)}</strong>
+                <small title="Assumes the best day stays unchanged">
+                  {gap == null
+                    ? "Awaiting a profitable day"
+                    : gap > 0
+                      ? cash(gap) + " more needed"
+                      : "Requirement met"}
+                </small>
+              </div>
+            )}
           </div>
-        ) : (
-          s && <p>No open positions</p>
-        )}
-      </section>
-      <section>
-        {editing ? (
-          <Editor
-            a={a}
-            close={(saved) => {
-              edit(false);
-              if (saved) refresh();
-            }}
-          />
-        ) : (
+        ),
+        today: (
           <>
             <div className="bar">
-              <h2>Account rules</h2>
-              <button onClick={() => edit(true)}>Edit rules</button>
+              <h2>
+                <CalendarDays />
+                Today
+              </h2>
+              <span className="text-muted-foreground">{today}</span>
             </div>
-            <dl>
-              {row("Starting balance", initial ? cash(initial) : "Not set")}
-              {row(
-                "Profit target",
-                c.profit ? amount(c.profit) : "Off",
-                c.profit && overall != null && !stale
-                  ? overall >= c.profit
-                    ? "Target reached"
-                    : amount(c.profit - overall) + " to go"
-                  : "",
-              )}
-              {row(
-                "Daily loss limit",
-                c.daily ? amount(c.daily) : "Off",
-                c.daily && base == null
-                  ? "Reset balance unavailable"
-                  : remaining(c.daily, base == null ? null : base - c.daily),
-              )}
-              {row(
-                "Max loss limit",
-                c.total ? amount(c.total) : "Off",
-                remaining(c.total, initial ? floor : null),
-              )}
-              {row(
-                "Consistency rule",
-                c.best ? pct(c.best) + " max" : "No",
-                c.best && stats.consistency != null ? "Best day " + pct(stats.consistency) : "",
-              )}
-              {row(
-                "Minimum trading days",
-                c.days ? (days ?? "—") + " / " + c.days : "No",
-                c.days
-                  ? c.dayGainPercent
-                    ? "Net gain ≥ " + pct(c.dayGainPercent)
-                    : "Trade placement"
-                  : "",
-              )}
-            </dl>
+            <div className="daily">
+              <div>
+                <CardTitle>Profit</CardTitle>
+                <strong>{pnl(stats.profit)}</strong>
+              </div>
+              <div>
+                <CardTitle>Loss</CardTitle>
+                <strong>{pnl(stats.loss)}</strong>
+              </div>
+              <div>
+                <CardTitle>Win rate</CardTitle>
+                <strong>{stats.winRate == null ? "—" : pct(stats.winRate)}</strong>
+              </div>
+              <div>
+                <CardTitle>Closed trades</CardTitle>
+                <strong>{stats.count}</strong>
+              </div>
+              <div>
+                <CardTitle>Net P&L</CardTitle>
+                <strong>{pnl(net)}</strong>
+              </div>
+            </div>
+            <div className="milestones">
+              {(
+                [
+                  ["Profit target", c.target, net],
+                  ["Loss limit", c.milestoneLoss, -net],
+                ] as const
+              ).map(([label, goal, progress]) => (
+                <div key={label}>
+                  <div className="flex justify-between gap-2">
+                    <span>
+                      {label}
+                      {goal > 0 ? " · " + cash(goal) : ""}
+                    </span>
+                    <span>
+                      {!goal
+                        ? "Off"
+                        : progress >= goal
+                          ? "Reached"
+                          : cash(goal - progress) + " left"}
+                    </span>
+                  </div>
+                  {goal > 0 && (
+                    <progress
+                      aria-label={label}
+                      max={goal}
+                      value={Math.min(goal, Math.max(0, progress))}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
           </>
-        )}
-      </section>
-    </>
+        ),
+        positions: (
+          <>
+            <div className="bar">
+              <h2>
+                <Layers3 />
+                Open positions
+              </h2>
+              {stale && (
+                <small role="status">
+                  {err
+                    ? "Connection lost · Retrying…"
+                    : s
+                      ? "Last snapshot · Data stale"
+                      : "Waiting for MT5"}
+                </small>
+              )}
+            </div>
+            {s?.positions.length ? (
+              <div className="overflow-auto">
+                <table>
+                  <thead>
+                    <tr>
+                      {[
+                        "Symbol",
+                        "Lots",
+                        "Entry price",
+                        "Current price",
+                        "TP",
+                        "SL",
+                        "Gain at TP",
+                        "Loss at SL",
+                        "P&L",
+                      ].map((h) => (
+                        <th key={h}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {s.positions.map((raw) => {
+                      const p = position(raw);
+                      const live =
+                        !stale &&
+                        p.price != null &&
+                        p.price > 0 &&
+                        p.quoteAge != null &&
+                        p.quoteAge >= 0 &&
+                        p.quoteAge + age <= 60;
+                      return (
+                        <tr key={p.id}>
+                          <th scope="row">{p.symbol}</th>
+                          <td>{p.quantity}</td>
+                          <td>{p.entry}</td>
+                          <td>{live ? p.price : "—"}</td>
+                          <td>{p.tp || "—"}</td>
+                          <td>{p.sl || "—"}</td>
+                          <td>{live ? pnl(p.tpValue) : "—"}</td>
+                          <td>{live ? pnl(p.slValue) : "—"}</td>
+                          <td>{pnl(p.profit)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              s && <p>No open positions</p>
+            )}
+          </>
+        ),
+        rules: (
+          <>
+            {editing ? (
+              <Editor
+                a={a}
+                close={(saved) => {
+                  edit(false);
+                  if (saved) refresh();
+                }}
+              />
+            ) : (
+              <>
+                <div className="bar">
+                  <h2>
+                    <SlidersHorizontal />
+                    Account rules
+                  </h2>
+                  <button onClick={() => edit(true)}>Edit rules</button>
+                </div>
+                <dl>
+                  {row("Starting balance", initial ? cash(initial) : "Not set")}
+                  {row(
+                    "Profit target",
+                    c.profit ? amount(c.profit) : "Off",
+                    c.profit && overall != null && !stale
+                      ? overall >= c.profit
+                        ? "Target reached"
+                        : amount(c.profit - overall) + " to go"
+                      : "",
+                  )}
+                  {row(
+                    "Daily loss limit",
+                    c.daily ? amount(c.daily) : "Off",
+                    c.daily && level.daily == null
+                      ? "Reset balance unavailable"
+                      : [models[c.dailyTrail], remaining(c.daily, level.daily)]
+                          .filter(Boolean)
+                          .join(" · "),
+                  )}
+                  {row(
+                    "Max loss limit",
+                    c.total ? amount(c.total) : "Off",
+                    [
+                      c.trail === "Locked"
+                        ? level.locked
+                          ? "Locked at " + cash(c.lockFloor)
+                          : "Lock at +" + cash(c.lockTrigger)
+                        : models[c.trail],
+                      remaining(c.total, level.overall),
+                    ]
+                      .filter(Boolean)
+                      .join(" · "),
+                  )}
+                  {row(
+                    "Consistency rule",
+                    c.best ? pct(c.best) + " max" : "No",
+                    c.best && stats.consistency != null ? "Best day " + cash(stats.best) : "",
+                  )}
+                  {row(
+                    "Minimum trading days",
+                    c.days ? (days ?? "—") + " / " + c.days : "No",
+                    c.days
+                      ? c.dayGainPercent
+                        ? "Net gain ≥ " + pct(c.dayGainPercent)
+                        : "Trade placement"
+                      : "",
+                  )}
+                </dl>
+              </>
+            )}
+          </>
+        ),
+      }}
+    />
   );
 }
 export default function Risk() {

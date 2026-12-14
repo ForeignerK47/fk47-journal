@@ -127,7 +127,8 @@ export const POST = handler(async (req: Request) => {
       c.stale >= 5 &&
       c.stale <= 300 &&
       ["Balance", "Equity", "Higher"].includes(c.basis) &&
-      ["Static", "Equity", "End of day"].includes(c.trail) &&
+      ["Static", "Equity", "End of day"].includes(c.dailyTrail) &&
+      ["Static", "Equity", "End of day", "Locked"].includes(c.trail) &&
       [c.from, c.until, c.reset].every((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) &&
       [c.date, c.expires].every((t) => !t || /^\d{4}-\d\d-\d\d$/.test(t)) &&
       c.blackout
@@ -144,6 +145,24 @@ export const POST = handler(async (req: Request) => {
     "Check event windows, limits, reporting currency, reset and session times.",
   );
   db.$client.transaction(() => {
+    if (c.trail === "Locked") {
+      const initial =
+        body.initial ??
+        (
+          db.$client.prepare("select initial_balance from accounts where id=?").get(body.id) as {
+            initial_balance: number;
+          }
+        ).initial_balance;
+      requireValue(
+        initial > 0 &&
+          c.total > 0 &&
+          c.lockTrigger > 0 &&
+          c.lockFloor > 0 &&
+          c.lockFloor >= initial - c.total &&
+          c.lockFloor <= initial + c.lockTrigger,
+        "Set a positive max loss and profit trigger. The locked floor must be between the original floor and trigger balance.",
+      );
+    }
     if (body.initial !== undefined) {
       requireValue(
         db.$client

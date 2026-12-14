@@ -114,6 +114,23 @@ it("stores scoped readings and changes, enforces request origin, filters account
   expect(compact.config).toEqual(updated);
   expect(compact.samples).toHaveLength(1);
   expect(compact.events).toEqual([]);
+  const lock = {
+    ...updated,
+    total: 2000,
+    trail: "Locked",
+    lockFloor: 25000,
+    lockTrigger: 1000,
+    verified: true,
+    dailyTrail: "Equity",
+  };
+  expect((await write(origin, { ...lock, lockFloor: 27000 }, 25000)).status).toBe(400);
+  expect((await write(origin, { ...lock, dailyTrail: "Locked" }, 25000)).status).toBe(400);
+  expect((await write(origin, lock, 25000)).status).toBe(200);
+  for (const balance of [26000, 24950])
+    recordRisk(accountId, { ...body[0].s, balance, equity: balance }, false);
+  const [after] = await (await GET(new Request(url))).json();
+  expect(after.monitor.highBalance).toBe(26000);
+  expect(after.monitor.breaches.at(-1)).toMatchObject({ kind: "Overall", floor: 25000 });
   db.delete(accounts).run();
   expect(db.$client.prepare("select * from risk_log").all()).toHaveLength(0);
 });

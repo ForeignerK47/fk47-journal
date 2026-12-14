@@ -31,3 +31,48 @@ it("converts between starting balance percentages and cash", () => {
   expect(convertRule(1250, 25000, true)).toBe(5);
   expect(convertRule(0.5, 25000, false)).toBe(125);
 });
+import { consistencyGap, floors } from "../src/lib/account-rules";
+import { defaults } from "../src/lib/risk";
+it("uses closed trades for today's totals across reset, including break-even trades", () => {
+  const d = tradingStats(
+    [70, -20, 0]
+      .map((n) => trade(n, "2026-05-03T10:00Z", "2026-05-05T02:00Z"))
+      .concat(
+        trade(90, "2026-05-05T05:00Z", "2026-05-05T06:00Z"),
+        trade(0, "2026-05-04T05:00Z", null),
+      ),
+    "UTC",
+    "04:00",
+    "2026-05-04",
+  );
+  expect(d).toMatchObject({ count: 3, profit: 70, loss: -20, best: 90, total: 140 });
+  expect(d.winRate).toBeCloseTo(100 / 3);
+  expect(consistencyGap(90, 140, 30)).toBe(160);
+  expect(consistencyGap(100, -20, 30)).toBe(353.34);
+  expect(consistencyGap(100, 400, 25)).toBe(0);
+  expect(consistencyGap(0, 0, 30)).toBeNull();
+});
+it("separates daily peaks, overall peaks and closing highs, locking only on balance", () => {
+  const m = {
+    day: "2026-05-04",
+    base: 10100,
+    highDay: 10400,
+    lowDay: 10000,
+    high: 10900,
+    endHigh: 10300,
+    lastBalance: 10200,
+    gap: false,
+    breaches: [],
+  };
+  const c = { ...defaults, daily: 200, total: 500 };
+  const calc = (dailyTrail: string, trail: string) =>
+    floors({ ...c, dailyTrail, trail }, 10000, m, m.day, 10200);
+  expect(calc("Static", "Static")).toMatchObject({ daily: 9900, overall: 9500 });
+  expect(calc("Equity", "Equity")).toMatchObject({ daily: 10200, overall: 10400 });
+  expect(calc("End of day", "End of day")).toMatchObject({ daily: 10100, overall: 9800 });
+  expect(floors(c, 10000, m, "2026-05-05", 10200).daily).toBeNull();
+  const locked = { ...c, trail: "Locked", lockTrigger: 500, lockFloor: 10050 };
+  expect(floors(locked, 10000, m, m.day, 10200).overall).toBe(9500);
+  expect(floors(locked, 10000, m, m.day, 10500).overall).toBe(10050);
+  expect(floors(locked, 10000, { ...m, highBalance: 10500 }, m.day, 10100).overall).toBe(10050);
+});
