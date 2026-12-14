@@ -162,6 +162,26 @@ export const POST = handler(
       );
     }
     return db.transaction(() => {
+      // A newer EA can supply the missing breakdown for already reconciled tickets.
+      // Never change the combined fee used for trade P&L.
+      const backfill = db.$client.prepare(
+        "update executions set import_metadata_json=json_set(import_metadata_json,'$.commissionPaid',?) where account_id=? and id=?",
+      );
+      for (const d of body.deals) {
+        const previous = known.get(d.ticket);
+        if (!previous || d.commissionPaid === undefined) continue;
+        requireValue(
+          Number.isFinite(d.commissionPaid) && d.commissionPaid >= 0,
+          "Invalid commission.",
+        );
+        if (previous.meta.commissionPaid === undefined)
+          backfill.run(d.commissionPaid, accountId, previous.id);
+        else
+          requireValue(
+            previous.meta.commissionPaid === d.commissionPaid,
+            "Previously synced commission changed.",
+          );
+      }
       const result = insertExecutions(
         accountId,
         incremental ? rows : rows.filter((r) => !known.has(r.importMetadata!.id)),

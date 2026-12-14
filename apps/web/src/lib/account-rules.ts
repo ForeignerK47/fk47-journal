@@ -1,4 +1,4 @@
-import { clock, type Rules, type Monitor, type Deal } from "./risk";
+import { clock, type Commission, type Rules, type Monitor, type Deal } from "./risk";
 
 export function tradingStats(trades: Deal[], zone: string, reset: string, today?: string) {
   const { day } = clock(zone, reset);
@@ -91,4 +91,17 @@ export function floors(
       initial > 0 && c.total ? (locked ? c.lockFloor : Math.min(cap, anchor - c.total)) : null,
     locked,
   };
+}
+
+export function commissionTotals(rows: Commission[], zone: string, reset: string, today: string) {
+  const { day } = clock(zone, reset);
+  let daily: number | null = 0;
+  const positions = new Map<string, number | null>();
+  for (const { at, positionId, paid } of rows) {
+    const prior = positions.get(positionId);
+    positions.set(positionId, prior === null || paid === null ? null : (prior ?? 0) + paid);
+    if (day(Date.parse(at)) === today)
+      daily = daily === null || paid === null ? null : daily + paid;
+  }
+  return { daily, positions };
 }

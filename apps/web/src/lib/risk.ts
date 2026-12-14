@@ -111,7 +111,9 @@ export type Monitor = {
   gap: boolean;
   breaches: { day: string; at: number; equity: number; floor: number; kind: string }[];
 };
+export type Commission = { at: string; positionId: string; paid: number | null };
 export type Feed = {
+  commissions?: Commission[];
   monitor?: Monitor | null;
   revision: number;
   id: string;

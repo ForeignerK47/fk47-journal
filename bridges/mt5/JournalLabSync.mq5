@@ -1,5 +1,5 @@
 #property strict
-#property version "1.100"
+#property version "1.101"
 #property description "The Journal Lab - read-only MT5 synchronization"
 input string JournalUrl="http://127.0.0.1:3000/api/mt5-sync";
 input string SyncToken="";
@@ -72,7 +72,9 @@ void OnTimer()
   else {Print("Unknown deal entry");return;}
   if(count>=20000){Print("History exceeds 20000 deals; sync stopped.");return;}
   if(count++>0)body+=",";
-  double fee=-(HistoryDealGetDouble(t,DEAL_COMMISSION)+HistoryDealGetDouble(t,DEAL_SWAP)+HistoryDealGetDouble(t,DEAL_FEE));
+  double commission=0;
+  if(!HistoryDealGetDouble(t,DEAL_COMMISSION,commission)){Print("Cannot read deal commission");return;}
+  double fee=-(commission+HistoryDealGetDouble(t,DEAL_SWAP)+HistoryDealGetDouble(t,DEAL_FEE));
   body+="{\"ticket\":"+Q(StringFormat("%I64u",t))+
    ",\"position\":"+Q(IntegerToString(HistoryDealGetInteger(t,DEAL_POSITION_ID)))+
    ",\"symbol\":"+Q(HistoryDealGetString(t,DEAL_SYMBOL))+
@@ -82,6 +84,7 @@ void OnTimer()
    ",\"volume\":"+Num(HistoryDealGetDouble(t,DEAL_VOLUME))+
    ",\"price\":"+Num(HistoryDealGetDouble(t,DEAL_PRICE))+
    ",\"fee\":"+Num(fee)+
+   ",\"commissionPaid\":"+Num(MathMax(0.0,-commission))+
    ",\"profit\":"+Num(HistoryDealGetDouble(t,DEAL_PROFIT))+"}";
  }
  body+="],\"snapshot\":{\"balance\":"+Num(AccountInfoDouble(ACCOUNT_BALANCE))+",\"equity\":"+Num(AccountInfoDouble(ACCOUNT_EQUITY))

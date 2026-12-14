@@ -56,6 +56,15 @@ export const GET = handler((req: Request) => {
               .all(id) as Deal[]);
         return [
           {
+            commissions: live
+              ? []
+              : (sql
+                  .prepare(
+                    `select executed_at as at,substr(json_extract(import_metadata_json,'$.group'),8) as positionId,
+              json_extract(import_metadata_json,'$.commissionPaid') as paid from executions
+              where account_id=? and source='sync' and json_valid(import_metadata_json) and json_extract(import_metadata_json,'$.group') like 'mt5-ea:%'`,
+                  )
+                  .all(id) as Feed["commissions"]),
             monitor: JSON.parse(state?.monitor || "null"),
             revision: state?.revision ?? 0,
             id,

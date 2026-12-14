@@ -16,7 +16,7 @@ import {
   SlidersHorizontal,
   Layers3,
 } from "lucide-react";
-import { floors, consistencyGap } from "@/lib/account-rules";
+import { commissionTotals, floors, consistencyGap } from "@/lib/account-rules";
 import "./risk.css";
 const models: Record<string, string> = {
   Static: "Static",
@@ -25,7 +25,19 @@ const models: Record<string, string> = {
   Locked: "Lock after profit target",
 };
 
-const pct = (x: number) => x.toLocaleString("en-US", { maximumFractionDigits: 4 }) + "%";
+const columns = [
+  "Symbol",
+  "Lots",
+  "Entry price",
+  "Current price",
+  "TP",
+  "SL",
+  "Gain at TP",
+  "Loss at SL",
+  "Commissions paid",
+  "P&L",
+];
+const pct = (x: number) => x.toLocaleString("en-US", { maximumFractionDigits: 2 }) + "%";
 const color = (x: number) => (x > 0 ? "positive" : x < 0 ? "negative" : "");
 const limits = {
   profit: "Profit target",
@@ -336,6 +348,10 @@ function Account({
     () => tradingStats(a.trades, c.zone, c.reset, today),
     [a.trades, c.zone, c.reset, today],
   );
+  const commissions = useMemo(
+    () => commissionTotals(a.commissions ?? [], c.zone, c.reset, today),
+    [a.commissions, c.zone, c.reset, today],
+  );
   const gap = consistencyGap(stats.best, stats.total, c.best);
   const net = stats.profit + stats.loss;
   const days = qualifyingDays(stats, c.dayGainPercent, initial);
@@ -448,12 +464,12 @@ function Account({
             </div>
             <div className="daily">
               <div>
-                <CardTitle>Profit</CardTitle>
-                <strong>{pnl(stats.profit)}</strong>
+                <CardTitle>Net P&L</CardTitle>
+                <strong>{pnl(Math.round(net * 1e8) / 1e8)}</strong>
               </div>
               <div>
-                <CardTitle>Loss</CardTitle>
-                <strong>{pnl(stats.loss)}</strong>
+                <CardTitle>Commissions paid</CardTitle>
+                <strong>{cash(commissions.daily)}</strong>
               </div>
               <div>
                 <CardTitle>Win rate</CardTitle>
@@ -463,11 +479,13 @@ function Account({
                 <CardTitle>Closed trades</CardTitle>
                 <strong>{stats.count}</strong>
               </div>
-              <div>
-                <CardTitle>Net P&L</CardTitle>
-                <strong>{pnl(net)}</strong>
-              </div>
             </div>
+            {(commissions.daily === null ||
+              s?.positions.some((p) => commissions.positions.get(p.id) == null)) && (
+              <div className="commission-note">
+                Missing commissions? Sync full history with JournalLabSync 1.101.
+              </div>
+            )}
             {dailyOpen ? (
               <DailyTargets
                 a={a}
@@ -533,17 +551,7 @@ function Account({
                 <table>
                   <thead>
                     <tr>
-                      {[
-                        "Symbol",
-                        "Lots",
-                        "Entry price",
-                        "Current price",
-                        "TP",
-                        "SL",
-                        "Gain at TP",
-                        "Loss at SL",
-                        "P&L",
-                      ].map((h) => (
+                      {columns.map((h) => (
                         <th key={h}>{h}</th>
                       ))}
                     </tr>
@@ -561,14 +569,21 @@ function Account({
                       return (
                         <tr key={p.id}>
                           <th scope="row">{p.symbol}</th>
-                          <td>{p.quantity}</td>
-                          <td>{p.entry}</td>
-                          <td>{live ? p.price : "—"}</td>
-                          <td>{p.tp || "—"}</td>
-                          <td>{p.sl || "—"}</td>
-                          <td>{live ? pnl(p.tpValue) : "—"}</td>
-                          <td>{live ? pnl(p.slValue) : "—"}</td>
-                          <td>{pnl(p.profit)}</td>
+                          {[
+                            p.quantity,
+                            p.entry,
+                            live ? p.price : "—",
+                            p.tp || "—",
+                            p.sl || "—",
+                            live ? pnl(p.tpValue) : "—",
+                            live ? pnl(p.slValue) : "—",
+                            cash(commissions.positions.get(p.id)),
+                            pnl(p.profit),
+                          ].map((value, i) => (
+                            <td key={columns[i + 1]} data-label={columns[i + 1]}>
+                              {value}
+                            </td>
+                          ))}
                         </tr>
                       );
                     })}
@@ -695,6 +710,7 @@ export default function Risk() {
               return;
             }
             a.trades = old.trades;
+            a.commissions = old.commissions;
           }
         last = feeds;
         time(Date.now());

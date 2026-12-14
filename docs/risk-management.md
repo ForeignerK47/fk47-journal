@@ -1,12 +1,18 @@
 # Risk management
 
-Choose a connected MT5 account in **Risk management**. Keep the journal and terminal running. The [read-only EA](../bridges/mt5/README.md) version 1.100 supplies current prices, floating P&L and projected trade results. Older versions can leave fields blank.
+Choose a connected MT5 account in **Risk management**. Keep the journal and terminal running. The [read-only EA](../bridges/mt5/README.md) version 1.101 supplies current prices, floating P&L and projected trade results. Older versions can leave fields blank.
 
 ## Account totals and positions
 
 Balance and equity come from the account snapshot. Open P&L uses the broker's floating profit. Overall P&L equals balance minus starting balance. Deposits, payouts and other balance adjustments can change this figure.
 
-Each position shows its symbol, lots, entry and current prices, TP, SL, projected P&L at each level and current P&L. Projections are signed estimates from entry. A stop protecting a profit can show a positive value. Execution prices and fees can change the result. A dash means a level or reading is unavailable. If the feed goes stale, the page marks the last snapshot and hides current quotes and projections.
+Each position shows its symbol, lots, entry and current prices, TP, SL, projected P&L at each level, commissions paid and current P&L. Projections are signed estimates from entry. A stop protecting a profit can show a positive value. Execution prices and fees can change the result. A dash means a level or reading is unavailable. If the feed goes stale, the page marks the last snapshot and hides current quotes and projections.
+
+### Commissions paid
+
+Compile JournalLabSync 1.101 and reload it with your existing connection token. The first full sync fills in the breakdown on matching historical deals. Today adds commission charges on buy and sell executions within the trading day, including entries still open. Each open position shows all recorded commission charges for its MT5 position identifier, including partial exits and earlier days. These totals can differ.
+
+Only charges from `DEAL_COMMISSION` count. Swaps, other fees, rebates and standalone account adjustments are excluded. The display does not subtract commissions again from net P&L. A dash indicates missing deal data. Verify against the broker history.
 
 ## Today and personal milestones
 
@@ -14,7 +20,7 @@ Drag the six-dot handle on a card to move it. With the handle focused, press Spa
 
 Select the gear beside the date on **Today** to set your personal profit target and loss limit. Choose account currency or a percentage of starting balance, then select **Save targets**.
 
-Today groups trades by closing time using the account reset. Profit adds positive net closes and loss adds negative net closes. Win rate divides profitable closes by all closes, including break-even trades. Personal milestones use today's net closed P&L. For example, with +80 net, a 300 profit target is 220 away and a 200 loss limit is 280 away. Set either milestone to zero to switch it off. These settings are independent of the account loss limits.
+Today groups trades by closing time using the account reset. Net P&L adds all net closes, with gains in green and losses in red. Win rate divides profitable closes by all closes, including break-even trades. Personal milestones use today's net closed P&L. For example, with +80 net, a 300 profit target is 220 away and a 200 loss limit is 280 away. Set either milestone to zero to switch it off. These settings are independent of the account loss limits.
 
 ## Edit account rules
 
