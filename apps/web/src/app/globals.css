@@ -1431,3 +1431,65 @@ body.dashboard-is-dragging * {
   max-width: 100%;
   border-radius: 6px;
 }
+
+/* Keep financial actions readable when space is limited. */
+@media (max-width: 639px), (pointer: coarse) {
+  .firm-workspace button:not([role="checkbox"]),
+  .firm-dialog button:not([role="checkbox"]),
+  .firm-dialog input:not([type="checkbox"]),
+  .firm-workspace select {
+    min-height: 44px;
+  }
+  .firm-workspace button:has(> svg:only-child):not([role="checkbox"]) {
+    min-width: 44px;
+  }
+  .firm-workspace button:not([role="checkbox"]) {
+    white-space: normal;
+    height: auto;
+    line-height: 1.25;
+    padding-block: 6px;
+  }
+}
+@media (max-width: 639px) {
+  .firm-workspace .journal-header-actions {
+    width: 100%;
+  }
+  .firm-actions,
+  .account-actions,
+  .account-row-actions,
+  .firm-row-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+  :is(.firm-actions, .account-actions, .account-row-actions, .firm-row-actions) > button {
+    padding-inline: 6px;
+  }
+  .firm-actions > button:last-child,
+  .firm-row-actions > button:last-child,
+  .account-row-actions > button:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .firm-row-actions > button:last-child {
+    margin-top: 4px;
+    border: 1px solid var(--border);
+  }
+  .firm-dialog form > button[type="submit"] {
+    width: 100%;
+  }
+  .firm-workspace .journal-filter-bar {
+    position: static;
+  }
+}
+@media (max-width: 399px) {
+  .firm-totals {
+    grid-template-columns: 1fr;
+  }
+  .firm-totals > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    align-items: baseline;
+  }
+}

@@ -69,7 +69,7 @@ export function Mt5Connections({ onChange }: { onChange: () => void }) {
       {adding && (
         <>
           <p className="text-sm text-muted-foreground">
-            Create a dedicated account, then paste its token into the The Journal Lab MT5 EA
+            Create a dedicated account, then paste its token into The Journal Lab MT5 EA
             (JournalLabSync.mq5). Confirm your broker server time offset before connecting.
           </p>
           <form
@@ -118,7 +118,7 @@ export function Mt5Connections({ onChange }: { onChange: () => void }) {
       )}
       {data?.connections.map((c) => (
         <div key={c.accountId} className="flex flex-wrap items-center gap-2 border-t pt-2">
-          <div className="flex-1">
+          <div className="min-w-0 basis-full [overflow-wrap:anywhere]">
             <p>
               {c.name} · {c.login} · {c.server}
             </p>

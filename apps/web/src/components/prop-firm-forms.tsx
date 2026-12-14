@@ -64,7 +64,7 @@ export function DeleteProp({
     <Button
       size="sm"
       variant="ghost"
-      className="text-destructive"
+      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
       disabled={disabled}
       onClick={async () => {
         const confirm = prompt(
@@ -99,7 +99,7 @@ export function PropFirmModal(props: Props) {
         if (!open) close();
       }}
     >
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="firm-dialog max-w-2xl">
         {modal.kind === "account" ? (
           <AccountForm {...props} modal={modal} />
         ) : modal.kind === "entry" ? (

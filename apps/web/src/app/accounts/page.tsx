@@ -90,11 +90,11 @@ function Accounts() {
   };
 
   return (
-    <div>
+    <div className="firm-workspace">
       <FilterBar
         title="Accounts"
         actions={
-          <div className="flex gap-2 flex-wrap">
+          <div className="account-actions flex gap-2 flex-wrap">
             <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
               Personal account
             </Button>
@@ -115,7 +115,7 @@ function Accounts() {
       )}
       <Mt5Connections key={version} onChange={refresh} />
       <Dialog open={creating} onOpenChange={setCreating}>
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className="firm-dialog sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Personal account</DialogTitle>
             <DialogDescription>
@@ -210,7 +210,10 @@ function Accounts() {
                     .filter((x) => x.accountId === p.id && !x.voided && x.kind === "expense")
                     .reduce((s, e) => s + e.amountMinor, 0);
                   return (
-                    <section key={p.id} className="rounded-lg border p-3 space-y-2 text-sm">
+                    <section
+                      key={p.id}
+                      className="rounded-lg border p-3 space-y-2 text-sm [overflow-wrap:anywhere]"
+                    >
                       <strong>
                         {p.firm} · {p.profile ? plans[p.profile.plan] : p.name}
                       </strong>
@@ -219,7 +222,7 @@ function Accounts() {
                         {p.archived ? "Archived" : label(p.status)} · Expenses{" "}
                         <MonetaryValue>{propMoney(paid, p.currency)}</MonetaryValue>
                       </p>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="account-row-actions flex flex-wrap gap-2">
                         <Button
                           size="sm"
                           variant="outline"
@@ -365,7 +368,7 @@ function Accounts() {
                   </Select>
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="account-row-actions flex flex-wrap gap-2">
                 <Button
                   variant="outline"
                   size="sm"
