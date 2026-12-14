@@ -279,6 +279,7 @@ export const marketCsvDatasets = sqliteTable("market_csv_datasets", {
 
 /** User-maintained prop account attempts and actual cash flows, never journal P&L. */
 export const propAccounts = sqliteTable("prop_accounts", {
+  profile: text("profile", { mode: "json" }).$type<import("../lib/ftm").Profile>(),
   id: text("id").primaryKey(),
   firm: text("firm").notNull(),
   name: text("name").notNull(),

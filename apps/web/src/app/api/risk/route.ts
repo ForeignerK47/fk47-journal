@@ -1,3 +1,4 @@
+import { objectiveInput } from "@/server/ftm";
 import { controls, submit } from "@/server/controls";
 import { db } from "@/db";
 import { handler, ok, requireValue } from "@/server/api";
@@ -7,19 +8,38 @@ export const dynamic = "force-dynamic";
 export const GET = handler((req: Request) => {
   const compact = new URL(req.url).searchParams.has("compact");
   const live = new URL(req.url).searchParams.has("live");
-  const stamp = mt5Bindings()
-    .map(({ accountId }) => {
-      const last = db.$client
-        .prepare("select at from risk_log where account=? order by minute desc limit 1")
-        .get(accountId) as { at: number } | undefined;
-      return last?.at ?? 0;
-    })
-    .join("-");
+  const bindings = mt5Bindings();
+  const extra = (
+    db.$client
+      .prepare(
+        "select distinct journal_account_id as id from prop_accounts where profile is not null and archived=0 and status='active' and journal_account_id is not null",
+      )
+      .all() as { id: string }[]
+  ).filter((x) => !bindings.some((b) => b.accountId === x.id));
+  const stamp =
+    bindings
+      .map(({ accountId }) => {
+        const last = db.$client
+          .prepare("select at from risk_log where account=? order by minute desc limit 1")
+          .get(accountId) as { at: number } | undefined;
+        return last?.at ?? 0;
+      })
+      .join("-") + (extra.length ? "-offline-" + Math.floor(Date.now() / 5000) : "");
   if (live && stamp && req.headers.get("x-risk-reading") === stamp)
     return new Response(null, { status: 204, headers: { "Cache-Control": "private, no-store" } });
   return ok(
     db.$client.transaction(() =>
-      mt5Bindings().flatMap((binding) => {
+      [
+        ...bindings,
+        ...extra.map((x) => ({
+          accountId: x.id,
+          offset: 0,
+          login: "",
+          hash: "",
+          server: "",
+          zone: undefined,
+        })),
+      ].flatMap((binding) => {
         const { accountId: id, offset, zone } = binding;
         const sql = db.$client;
         const a = sql
@@ -49,25 +69,28 @@ export const GET = handler((req: Request) => {
           .prepare("select * from risk_log where account=? order by minute desc limit ?")
           .all(id, compact ? 1 : live ? 2 : 46080)
           .reverse() as Reading[];
-        const trades = live
-          ? []
-          : (sql
-              .prepare(
-                "select t.key,t.symbol,t.opened_at as openedAt,t.closed_at as closedAt,t.quantity,t.net_pnl as netPnl,case when json_valid(e.import_metadata_json) then substr(json_extract(e.import_metadata_json,'$.group'),8) end as positionId from trades t left join executions e on e.id=json_extract(t.execution_ids_json,'$[0]') and e.account_id=t.account_id where t.account_id=? order by t.opened_at",
-              )
-              .all(id) as Deal[]);
+        const trades =
+          live && binding.hash
+            ? []
+            : (sql
+                .prepare(
+                  "select t.key,t.symbol,t.opened_at as openedAt,t.closed_at as closedAt,t.quantity,t.net_pnl as netPnl,case when json_valid(e.import_metadata_json) then substr(json_extract(e.import_metadata_json,'$.group'),8) end as positionId from trades t left join executions e on e.id=json_extract(t.execution_ids_json,'$[0]') and e.account_id=t.account_id where t.account_id=? order by t.opened_at",
+                )
+                .all(id) as Deal[]);
         return [
           {
-            controls: controls(binding),
-            commissions: live
-              ? []
-              : (sql
-                  .prepare(
-                    `select executed_at as at,substr(json_extract(import_metadata_json,'$.group'),8) as positionId,
+            ...(binding.hash ? { controls: controls(binding) } : { offline: true }),
+            firm: objectiveInput(id),
+            commissions:
+              live && binding.hash
+                ? []
+                : (sql
+                    .prepare(
+                      `select executed_at as at,substr(json_extract(import_metadata_json,'$.group'),8) as positionId,
               json_extract(import_metadata_json,'$.commissionPaid') as paid,coalesce(json_extract(import_metadata_json,'$.reportedGrossPnl'),0)-fee as cash from executions
               where account_id=? and source='sync' and json_valid(import_metadata_json) and json_extract(import_metadata_json,'$.group') like 'mt5-ea:%'`,
-                  )
-                  .all(id) as Feed["commissions"]),
+                    )
+                    .all(id) as Feed["commissions"]),
             monitor: JSON.parse(state?.monitor || "null"),
             revision: state?.revision ?? 0,
             id,

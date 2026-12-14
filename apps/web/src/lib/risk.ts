@@ -115,6 +115,8 @@ export type Monitor = {
 };
 export type Commission = { at: string; positionId: string; paid: number | null; cash?: number };
 export type Feed = {
+  firm?: import("./ftm").ObjectiveInput;
+  offline?: boolean;
   controls?: { auto: boolean; status?: string };
   commissions?: Commission[];
   monitor?: Monitor | null;

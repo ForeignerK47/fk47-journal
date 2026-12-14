@@ -1,8 +1,37 @@
 # Prop firm spend and payout tracker
 
-The **Prop firms** sidebar page tracks the cash economics of prop trading: what was paid, what was refunded, what has actually been received, and what remains pending. It supports multiple firms, evaluation attempts and funded phases without seeding a firm, price list, bank connection or payout rule.
+The **Prop firms** sidebar page tracks the cash economics of prop trading: what was paid, what was refunded, what has actually been received, and what remains pending. It supports multiple firms, evaluation attempts and funded phases with optional Funded Trader Markets objectives.
 
 This feature is independent of market data providers. Linking a journal account provides a route to its trades; the tracker never changes fills, trade P&L, account balances, MAE/MFE or chart data.
+
+## Linked trading accounts
+
+Use **Accounts → New prop account** to create one journal account and its matching tracker record together. Select MT5, manual trading or file import. Choose a plan or Custom firm, a phase, dates and optional previous attempt, renewal and notes. Add each actual charge with **Add expense**. The entire save rolls back if a charge or connection fails validation. The initial balance is trading capital. Enter only actual payments as expenses.
+
+For an existing journal account choose **Link prop firm**. Set **Opened on** to the first session of the phase. If the prop record already exists, use **Link existing prop record** instead. Check the program, account size and link before saving. Edits require a reason. An empty journal starting balance is initialized from the FTM size. A different existing starting balance is flagged for review. Resolve an attempt before opening the next one. Use **Next attempt / phase** to retain the prior expenses and outcome.
+
+Open **Risk management** and choose the linked account. The active FTM profile replaces the generic rules display. Personal Today targets and EA execution settings stay separate. The tracker never sends orders or requests withdrawals. Manual and file accounts can show historical objectives but require verification of live conditions.
+
+### Funded Trader Markets objectives
+
+These USD presets reflect the FTM help center reviewed on December 14, 2026. Match the purchased terms and add-ons to the correct plan. The firm makes the final eligibility decision.
+
+| Program                                                                                                        | Evaluation                               | Daily loss | Overall loss                           | Funded best day |
+| -------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ---------- | -------------------------------------- | --------------- |
+| [2-Step Plus](https://intercom.help/fundedtradermarkets/en/collections/15140791-2-step-plus-evaluation)        | 8% then 5%, three trading days per phase | 4%         | 10% static                             | None            |
+| [1-Step Nitro](https://intercom.help/fundedtradermarkets/en/collections/10655263-1-step-nitro-evaluation)      | 10%, 50% best day cap, no day minimum    | 4%         | 6% trailing, locks at starting balance | 45%             |
+| [Instant Standard](https://intercom.help/fundedtradermarkets/en/collections/10655255-instant-funding-standard) | Direct funding                           | 3%         | 5% trailing                            | 15%             |
+| [Instant Pro](https://intercom.help/fundedtradermarkets/en/collections/10957039-instant-funding-pro)           | Direct funding                           | 3%         | 3% trailing                            | 15%             |
+| [Instant Plus](https://intercom.help/fundedtradermarkets/en/collections/15004521-instant-funding-plus)         | Direct funding                           | 3%         | 6% trailing, locks at starting balance | 15%             |
+
+- [On-demand rewards](https://intercom.help/fundedtradermarkets/en/articles/9999672-when-am-i-eligible-to-request-my-withdrawal-of-simulated-profits) require [at least 1% profit](https://intercom.help/fundedtradermarkets/en/articles/9999680-is-there-a-required-minimum-amount-for-withdrawal-requests), [five days of at least 0.5% each](https://intercom.help/fundedtradermarkets/en/articles/9999551-is-there-a-requirement-for-a-minimum-number-of-trading-days), applicable consistency and [all trades closed](https://intercom.help/fundedtradermarkets/en/articles/9999689-is-it-mandatory-to-close-all-trades-before-requesting-a-reward). Open P&L affects drawdown. Reward progress uses realized trading results including costs and excludes recorded winning trades held for less than one minute. The current day remains provisional. The extra consistency amount assumes the best day stays unchanged.
+- Open **Edit prop details → Session and history adjustments**. Use the date the session ends at 5 pm New York time. Daily limits deduct a fixed amount from the higher reset balance or equity. Missing reset readings need a confirmed value and date. Enter the prior highest balance for trailing plans when history is incomplete. After a completed payout, set the first session of the new cycle. Standard and Pro reset their peak after a full withdrawal. Check any carried balance and intraday payout adjustments with the firm.
+- The [90% add-on](https://intercom.help/fundedtradermarkets/en/articles/12879440-is-there-a-profit-split-add-on-for-2-step-plus) extends the 1% floating loss Shield to both evaluation phases. Enter the confirmed Shield violation count and any phase 1 profit from trades held under a minute for phase 2. The second evaluation Shield violation fails the challenge. Funded Shield violations can reduce the split. Split indications depend on recorded rewards and confirmed violations.
+- Check [holding periods](https://intercom.help/fundedtradermarkets/en/articles/10020528-is-there-a-minimum-trade-holding-time) and [partial exits](https://intercom.help/fundedtradermarkets/en/articles/11829964-are-partial-closes-allowed-at-funded-trader-markets) against the firm statement. The journal flags potential grouped exits across sessions. It cannot reconstruct every historical tick, discretionary exception, prohibited strategy, identity check or firm adjustment. A green result covers tracked objectives only.
+
+### Permanent deletion
+
+Archiving keeps the records. Permanent deletion requires typing the name. Deleting a journal account removes journal trades, their attachments, sync access and risk readings. Linked prop records and cash history stay. Deleting a prop record in **Prop firms → Accounts** removes its expenses, refunds, payouts, receipts, associated evidence and audit history. Unlink child attempts first. Its journal account remains. Neither action closes broker positions, cancels broker orders or removes prior backups.
 
 ## Research and design decisions
 
@@ -100,14 +129,14 @@ Maximum file size is 2 MB, with 1,000 rows per batch. Convert a bank or firm exp
 
 ## Implementation and reliability
 
-- Four additive SQLite tables: `prop_accounts`, `prop_entries`, `prop_receipts`, `prop_audit`. Foreign keys protect account/entry relationships; removing a linked journal account clears the optional link without deleting prop history.
+- The ledger uses four SQLite tables and separate linked session observations in `firm_sessions`. The ledger tables are `prop_accounts`, `prop_entries`, `prop_receipts`, `prop_audit`. Foreign keys protect account/entry relationships; removing a linked journal account clears the optional link without deleting prop history.
 - All mutations are transactions. Server validation enforces currency, amount, status, date, lineage, refund and receipt constraints independently of the UI.
 - Account and entry revisions prevent stale edits overwriting another view's changes. Receipt mutations also increment/check the parent payout revision. New-record requests carry stable IDs for safe retry.
 - Refunds cannot exceed the original charge. An expense with active refunds cannot be voided. Receipt corrections cannot produce a negative received balance at any historical date. A paid payout cannot be cancelled/rejected while it retains net cash receipts.
-- Voiding is reversible and audited. Nothing in the tracker hard-deletes financial records. The history UI loads the latest 100 changes on demand; full history stays in the database/export.
+- Voiding is reversible and audited. Permanent account deletion also removes its financial records. The history UI loads the latest 100 changes on demand; full history stays in the database/export.
 - Authentication uses the journal's existing password/session gate. Responses are private/no-store. No external service, trading API or bank is contacted by tracker operations.
 - Privacy mode masks money and removes financial charts/details; editing and cash export are disabled until privacy mode is turned off.
-- Initial data loads only on this page. Calculations use memoized data and receipt maps; currency formatters are reused. Lists render 40 rows per page, audit history is loaded on demand, and binary attachments are not included in the tracker response. Limits are 2,000 accounts, 20,000 entries and 50,000 receipts; these are validation ceilings, not a claim of measured UI performance at maximum size.
+- Accounts also loads the linked ledger. Calculations use memoized data and receipt maps; currency formatters are reused. Lists render 40 rows per page, audit history is loaded on demand, and binary attachments are not included in the tracker response. Limits are 2,000 accounts, 20,000 entries and 50,000 receipts; these are validation ceilings, not a claim of measured UI performance at maximum size.
 - Focused tests cover precision, dated cash flows, partial receipts/reversals, status transitions, refund caps, lineage, archive/void/restore behavior, optimistic concurrency, retries, authenticated APIs, atomic CSV preview/import and export exclusions.
 
 ## Extension boundaries
@@ -116,7 +145,7 @@ The local tracker is usable without any external connection. The following would
 
 1. **Bank/firm connectors and matching.** Stage imported transactions, preserve source identifiers, review uncertain matches, and reconcile to the existing ledger. Use provider adapters; retain manual entry as an equal option. A broker's fills endpoint alone is insufficient evidence of a bank payout.
 2. **FX settlement reconciliation.** Store original currency, settlement currency, evidenced conversion rate/date and fees as separate facts. Add an explicit reporting currency and conversion method before offering combined returns.
-3. **Versioned program rules and eligibility.** Model program/rule effective dates, account vintage, payout windows, splits, caps, buffers and consistency requirements. Compute eligibility only with complete confirmed inputs. Until then, users keep account-specific rules in notes and consult their firm's current terms.
+3. **Versioned program rules and eligibility.** Model program/rule effective dates, account vintage, payout windows, splits, caps, buffers and consistency requirements. Compute eligibility only with complete confirmed inputs. Extend the current presets to additional firms and historical versions.
 4. **Scheduled renewal/payout notifications.** The current dashboard shows reminders while open. Background/email notifications would need user opt-in, timezone-aware scheduling and delivery preferences.
 5. **Longer-term analytics and scale.** Add acquisition-cohort returns and time-to-funding, distinguish phase passes from complete challenge outcomes, and move filters/aggregates to indexed SQL before promising very large portfolios. Keep each metric's denominator and date basis visible.
 

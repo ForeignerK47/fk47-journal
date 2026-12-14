@@ -2,6 +2,8 @@
 
 Choose a connected MT5 account in **Risk management**. Keep the journal and terminal running. The [unified EA](../bridges/mt5/README.md) version 1.201 supplies current prices, floating P&L and projected trade results. Older versions can leave fields blank.
 
+For phase and payout tracking, [link the account and choose its FTM plan](prop-firms.md#linked-trading-accounts).
+
 ## Account totals and positions
 
 Balance and equity come from the account snapshot. Open P&L uses the broker's floating profit. Overall P&L equals balance minus starting balance. Deposits, payouts and other balance adjustments can change this figure.

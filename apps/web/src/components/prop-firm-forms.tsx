@@ -21,8 +21,15 @@ import {
   type PropData,
   type PropAudit,
 } from "@/lib/prop-firms";
+import { blankProfile, firmName, plans, stages, limits, type Plan, type Profile } from "@/lib/ftm";
 export type PropModal =
-  | { kind: "account"; account?: PropAccount; parent?: PropAccount }
+  | {
+      kind: "account";
+      account?: PropAccount;
+      parent?: PropAccount;
+      create?: boolean;
+      link?: { id: string; name: string; currency: string; initialBalance: number };
+    }
   | {
       kind: "entry";
       entry?: PropEntry;
@@ -44,6 +51,45 @@ export type PropModal =
     }
   | { kind: "import" };
 type Props = { modal: PropModal; data: PropData; close: () => void; refresh: () => void };
+export function DeleteProp({
+  account,
+  refresh,
+  disabled,
+}: {
+  account: PropAccount;
+  refresh: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+      disabled={disabled}
+      onClick={async () => {
+        const confirm = prompt(
+          "Permanently delete this prop record, expenses, refunds, payouts, receipts, attachments and change history? Linked journal trades stay. Type " +
+            account.name +
+            " to confirm.",
+        );
+        if (confirm !== account.name) return;
+        try {
+          await postJson("/api/prop-firms", {
+            action: "account.delete",
+            id: account.id,
+            revision: account.revision,
+            confirm,
+          });
+          refresh();
+        } catch (e) {
+          alert((e as Error).message);
+        }
+      }}
+    >
+      Delete permanently
+    </Button>
+  );
+}
 export function PropFirmModal(props: Props) {
   const { modal, close } = props;
   return (
@@ -53,7 +99,7 @@ export function PropFirmModal(props: Props) {
         if (!open) close();
       }}
     >
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="firm-dialog max-w-2xl">
         {modal.kind === "account" ? (
           <AccountForm {...props} modal={modal} />
         ) : modal.kind === "entry" ? (
@@ -71,15 +117,19 @@ export function PropFirmModal(props: Props) {
     </Dialog>
   );
 }
-function useSave(close: () => void, refresh: () => void) {
+function useSave(close: () => void, refresh: () => void, showToken?: (token: string) => void) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const save = async (body: unknown) => {
     setBusy(true);
     setError("");
     try {
-      await postJson("/api/prop-firms", body);
+      const result = await postJson<{ token?: string }>("/api/prop-firms", body);
       refresh();
+      if (result.token && showToken) {
+        showToken(result.token);
+        return;
+      }
       close();
     } catch (e) {
       setError((e as Error).message);
@@ -166,7 +216,7 @@ function AccountForm({
           currency: old.currency,
           size: old.sizeMinor == null ? "" : fromMinor(old.sizeMinor, old.currency),
           parentId: old.parentId ?? "",
-          journalAccountId: old.journalAccountId ?? "",
+          journalAccountId: modal.link?.id ?? old.journalAccountId ?? "",
           openedOn: old.openedOn,
           closedOn: old.closedOn ?? "",
           renewalOn: old.renewalOn ?? "",
@@ -174,12 +224,90 @@ function AccountForm({
           notes: old.notes,
           reason: "",
         }
-      : blankAccount(data.today, modal.parent),
+      : {
+          ...blankAccount(data.today, modal.parent),
+          ...(modal.parent?.profile
+            ? {
+                program:
+                  modal.parent.status === "passed"
+                    ? modal.parent.program === "evaluation" &&
+                      stages(modal.parent.profile.plan).includes("verification")
+                      ? "verification"
+                      : "funded"
+                    : modal.parent.program,
+              }
+            : {}),
+          ...(!modal.parent && (modal.create || modal.link)
+            ? {
+                name: modal.link?.name ?? "",
+                currency: modal.link?.currency ?? "USD",
+                firm: modal.link && modal.link.currency !== "USD" ? "" : firmName,
+                size: String(modal.link?.initialBalance || ""),
+                journalAccountId: modal.link?.id ?? "",
+              }
+            : {}),
+        },
   );
   const { data: journal } = useApi<{ accounts: { id: string; name: string }[] }>(
     "/api/accounts?summary=1",
   );
-  const { busy, error, save } = useSave(close, refresh);
+  const [token, showToken] = useState("");
+  const [kind, kindSet] = useState("mt5");
+  const [connection, connect] = useState({ login: "", server: "", offset: "", zone: "" });
+  const [profile, configure] = useState<Profile | null>(
+    old
+      ? (old.profile ?? null)
+      : modal.parent
+        ? modal.parent.profile
+          ? { ...blankProfile, plan: modal.parent.profile.plan }
+          : null
+        : modal.create || modal.link?.currency === "USD"
+          ? blankProfile
+          : null,
+  );
+  const [expenses, charge] = useState<
+    { date: string; category: string; amount: string; reference: string }[]
+  >([]);
+  const { busy, error, save } = useSave(close, refresh, showToken);
+  if (token)
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle>Account connected</DialogTitle>
+          <DialogDescription>
+            Copy this token into JournalLabSync now. It cannot be retrieved later.
+          </DialogDescription>
+        </DialogHeader>
+        <Input readOnly value={token} />
+        <Button onClick={() => void navigator.clipboard.writeText(token)}>Copy token</Button>
+        <Button variant="outline" onClick={close}>
+          Done
+        </Button>
+      </>
+    );
+  const rule = profile && limits(profile.plan, values.program);
+  const profileField = (
+    key: "cycle" | "peak" | "reset" | "resetDate" | "previousFast" | "shieldCount",
+    title: string,
+    type = "number",
+  ) =>
+    profile && (
+      <Field label={title}>
+        <Input
+          type={type}
+          step={type === "number" ? "0.01" : undefined}
+          min={type === "number" ? 0 : undefined}
+          value={profile[key] || ""}
+          onChange={(e) =>
+            configure({
+              ...profile,
+              [key]: type === "number" ? Number(e.target.value) : e.target.value,
+            })
+          }
+        />
+      </Field>
+    );
+
   const input = (key: keyof typeof values, title: string, required = false) => (
     <Field label={title}>
       <Input
@@ -199,28 +327,96 @@ function AccountForm({
       title={
         old
           ? "Edit prop account"
-          : modal.parent
-            ? "Track next attempt or phase"
-            : "Track a prop account"
+          : modal.create
+            ? "New prop account"
+            : modal.parent
+              ? "Track next attempt or phase"
+              : "Track a prop account"
       }
       description="Keep each evaluation, reset attempt and funding phase as its own record. Account size is nominal capital, not money you spent."
       busy={busy}
       error={error}
       submit={() =>
-        void save({ action: "account.save", id, revision: old?.revision ?? 0, ...values })
+        void save({
+          action: "account.save",
+          id,
+          revision: old?.revision ?? 0,
+          ...values,
+          profile,
+          expenses,
+          createJournal: modal.create ? kind : undefined,
+          connection:
+            modal.create && kind === "mt5"
+              ? { ...connection, offset: Number(connection.offset) }
+              : undefined,
+        })
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        {input("firm", "Firm name", true)}
+        {modal.create && (
+          <Field label="Trading connection">
+            <OptionSelect value={kind} onValueChange={kindSet}>
+              <option value="mt5">MetaTrader 5</option>
+              <option value="manual">Manual trades</option>
+              <option value="import">File import</option>
+            </OptionSelect>
+          </Field>
+        )}
+        <Field label="Trading objectives">
+          <OptionSelect
+            value={profile?.plan ?? ""}
+            onValueChange={(v) => {
+              const plan = v as Plan;
+              configure(v ? { ...blankProfile, plan } : null);
+              if (v)
+                set({
+                  ...values,
+                  firm:
+                    old &&
+                    ["ftm", "fundedtradermarkets", "funded trader markets"].includes(
+                      old.firm.toLowerCase(),
+                    )
+                      ? old.firm
+                      : firmName,
+                  currency: "USD",
+                  program: stages(plan).includes(values.program)
+                    ? values.program
+                    : stages(plan)[0]!,
+                });
+              else if (!old) set({ ...values, firm: "" });
+            }}
+          >
+            <option value="">Custom firm</option>
+            {Object.entries(plans).map(([key, title]) => (
+              <option key={key} value={key}>
+                FTM · {title}
+              </option>
+            ))}
+          </OptionSelect>
+        </Field>
+        {profile ? (
+          <Field label="Firm name">
+            <Input readOnly value={values.firm} />
+          </Field>
+        ) : (
+          input("firm", "Firm name", true)
+        )}
         {input("name", "Account / attempt name", true)}
         <Field label="Program">
           <OptionSelect
             value={values.program}
-            onValueChange={(program) => set({ ...values, program })}
+            onValueChange={(program) => {
+              set({ ...values, program });
+              if (profile) configure({ ...blankProfile, plan: profile.plan });
+            }}
           >
-            {PROP_PROGRAMS.map((v) => (
+            {(profile ? stages(profile.plan) : PROP_PROGRAMS).map((v) => (
               <option key={v} value={v}>
-                {label(v)}
+                {profile && v === "evaluation"
+                  ? "Evaluation · Phase 1"
+                  : profile && v === "verification"
+                    ? "Evaluation · Phase 2"
+                    : label(v)}
               </option>
             ))}
           </OptionSelect>
@@ -244,8 +440,14 @@ function AccountForm({
             ))}
           </OptionSelect>
         </Field>
-        {input("currency", "Currency code", true)}
-        {input("size", "Nominal account size (optional)")}
+        {profile ? (
+          <Field label="Currency">
+            <Input value="USD" readOnly />
+          </Field>
+        ) : (
+          input("currency", "Currency code", true)
+        )}
+        {input("size", profile ? "Starting balance" : "Nominal account size (optional)", !!profile)}
         <Field label="Opened on">
           <DatePicker
             label="Prop account opening date"
@@ -284,20 +486,146 @@ function AccountForm({
               ))}
           </OptionSelect>
         </Field>
-        <Field label="Link journal account (optional)">
-          <OptionSelect
-            value={values.journalAccountId}
-            onValueChange={(journalAccountId) => set({ ...values, journalAccountId })}
-          >
-            <option value="">No journal link</option>
-            {journal?.accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </OptionSelect>
-        </Field>
+        {!modal.create && (
+          <Field label="Link journal account (optional)">
+            <OptionSelect
+              value={values.journalAccountId}
+              onValueChange={(journalAccountId) => set({ ...values, journalAccountId })}
+            >
+              <option value="">No journal link</option>
+              {journal?.accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </OptionSelect>
+          </Field>
+        )}
       </div>
+      {profile && rule && (
+        <section className="rounded-lg bg-muted/50 p-3 text-sm space-y-2">
+          <strong>
+            {plans[profile.plan]} · {rule.funded ? "Payout objectives" : "Evaluation objectives"}
+          </strong>
+          <p>
+            {rule.profit}% {rule.funded ? "minimum profit" : "target"} · {rule.daily}% daily loss ·{" "}
+            {rule.total}% {rule.two ? "static" : "trailing"} loss
+            {rule.lock ? " (locks at starting balance)" : ""}
+          </p>
+          <p>
+            {rule.days
+              ? rule.days + (rule.funded ? " days at +0.5% or more" : " trading days")
+              : "No day minimum"}{" "}
+            · {rule.consistency ? rule.consistency + "% best day cap" : "No consistency cap"}
+            {rule.shield ? " · 1% Shield" : ""}
+          </p>
+          <details>
+            <summary className="cursor-pointer">Session and history adjustments</summary>
+            <p className="my-2 text-xs">
+              Dates use the session ending at 5 pm New York time. Leave blank to use recorded
+              history. Confirm the higher balance or equity at reset if the journal was offline.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {rule.shield && profileField("shieldCount", "Confirmed Shield violations")}
+              {rule.funded && profileField("cycle", "First session since payout", "date")}
+              {!rule.two && profileField("peak", "Confirmed highest balance")}
+              {profileField("reset", "Higher reset value")}
+              {profileField("resetDate", "Session ending on", "date")}
+              {values.program === "verification" &&
+                profileField("previousFast", "Phase 1 profit under 1 min")}
+            </div>
+          </details>
+        </section>
+      )}
+      {modal.link && !old && (
+        <p className="text-xs text-muted-foreground">
+          Set Opened on to the actual start of this phase so earlier trades count.
+        </p>
+      )}
+      {modal.create && kind === "mt5" && (
+        <section className="grid gap-3 sm:grid-cols-2">
+          {(["login", "server", "offset", "zone"] as const).map((key) => (
+            <Field
+              key={key}
+              label={
+                {
+                  login: "MT5 account number",
+                  server: "Broker server",
+                  offset: "Broker UTC offset (minutes)",
+                  zone: "IANA timezone (optional)",
+                }[key]
+              }
+            >
+              <Input
+                required={key !== "zone"}
+                type={key === "offset" ? "number" : "text"}
+                value={connection[key]}
+                onChange={(e) => connect({ ...connection, [key]: e.target.value })}
+              />
+            </Field>
+          ))}
+        </section>
+      )}
+      {!old && (
+        <div className="space-y-2">
+          {expenses.map((e, i) => {
+            const change = (k: string, v: string) =>
+              charge(expenses.map((x, j) => (i === j ? { ...x, [k]: v } : x)));
+            return (
+              <div key={i} className="grid gap-2 sm:grid-cols-2 border rounded-lg p-3">
+                <Field label="Expense">
+                  <OptionSelect value={e.category} onValueChange={(v) => change("category", v)}>
+                    {EXPENSE_CATEGORIES.map((v) => (
+                      <option key={v} value={v}>
+                        {label(v)}
+                      </option>
+                    ))}
+                  </OptionSelect>
+                </Field>
+                <Field label={"Paid · " + values.currency}>
+                  <Input
+                    required
+                    inputMode="decimal"
+                    value={e.amount}
+                    onChange={(x) => change("amount", x.target.value)}
+                  />
+                </Field>
+                <Field label="Payment date">
+                  <Input
+                    type="date"
+                    value={e.date || values.openedOn}
+                    onChange={(x) => change("date", x.target.value)}
+                  />
+                </Field>
+                <Field label="Reference (optional)">
+                  <Input
+                    value={e.reference}
+                    onChange={(x) => change("reference", x.target.value)}
+                  />
+                </Field>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => charge(expenses.filter((_, j) => i !== j))}
+                >
+                  Remove expense
+                </Button>
+              </div>
+            );
+          })}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              charge([...expenses, { category: "evaluation", date: "", amount: "", reference: "" }])
+            }
+          >
+            + Add expense
+          </Button>
+        </div>
+      )}
       <details>
         <summary className="cursor-pointer text-sm">Renewal reminder</summary>
         <p className="my-2 text-xs text-muted-foreground">

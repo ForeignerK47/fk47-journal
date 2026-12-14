@@ -497,3 +497,84 @@ describe("generic cash imports and API boundaries", () => {
     expect((await csvPost(request({ action: "preview", content: csv }))).status).toBe(401);
   });
 });
+
+import { blankProfile, firmName } from "../src/lib/ftm";
+const { objectiveInput, observeFirm } = await import("../src/server/ftm");
+const { mt5Bindings } = await import("../src/server/mt5-connections");
+const linked = () =>
+  account({
+    createJournal: "mt5",
+    connection: { login: "123", server: "Broker", offset: 0 },
+    profile: blankProfile,
+    firm: firmName,
+    size: "25000",
+    expenses: [
+      { amount: "149", category: "evaluation" },
+      { amount: "25", category: "activation" },
+    ],
+  });
+it("rolls back journal, token and cash on invalid fee", () => {
+  expect(() =>
+    mutateProp({
+      ...linked(),
+      expenses: [
+        { amount: "12", category: "evaluation" },
+        { amount: "-1", category: "other" },
+      ],
+    }),
+  ).toThrow();
+  expect(mt5Bindings()).toHaveLength(0);
+  expect(propData().accounts).toHaveLength(0);
+  expect(db.select().from(accounts).all()).toHaveLength(0);
+});
+it("creates one linked account, records expenses once and retains observed drawdown", () => {
+  const { accountId, token } = mutateProp(linked());
+  expect(token).toBeTruthy();
+  expect(propData().accounts[0]?.journalAccountId).toBe(accountId);
+  expect(
+    propData()
+      .entries.map((x) => x.amountMinor)
+      .sort(),
+  ).toEqual([14900, 2500]);
+  expect(() => mutateProp(linked())).toThrow();
+  expect(propData().entries).toHaveLength(2);
+  observeFirm(accountId!, Date.parse("2026-01-01T22:00:00Z"), 25000, 25200);
+  observeFirm(accountId!, Date.parse("2026-01-01T22:05:00Z"), 25000, 24200);
+  observeFirm(accountId!, Date.parse("2026-01-01T22:06:00Z"), 25000, 25100);
+  expect(objectiveInput(accountId!)?.breach).toContain("Daily loss");
+});
+it("deletes confirmed prop record only, including refunds and receipts", () => {
+  const { accountId } = mutateProp(linked());
+  const e = propData().entries[0]!;
+  mutateProp(entry({ kind: "refund", firm: firmName, parentId: e.id, amount: "1" }));
+  mutateProp(payout({ firm: firmName }));
+  const x = propData().entries.find((e) => e.kind === "payout")!;
+  mutateProp({
+    action: "receipt.add",
+    id: "money",
+    payoutId: x.id,
+    revision: x.revision,
+    kind: "receipt",
+    amount: "1",
+    occurredOn: "2026-01-03",
+  });
+  const del = { action: "account.delete", revision: 1, id: "a" };
+  expect(() => mutateProp(del)).toThrow();
+  mutateProp({ ...del, confirm: "Attempt one" });
+  expect(propData()).toMatchObject({ accounts: [], entries: [], receipts: [] });
+  expect(mt5Bindings()[0]?.accountId).toBe(accountId);
+});
+it("revokes MT5 and unlinks retained financial history on journal deletion", async () => {
+  const { accountId } = mutateProp(linked());
+  const { DELETE } = await import("../src/app/api/accounts/[id]/route");
+  const del = (confirm: string) =>
+    DELETE(
+      new Request("http://localhost", { method: "DELETE", body: JSON.stringify({ confirm }) }),
+      { params: Promise.resolve({ id: accountId! }) },
+    );
+  expect((await del("wrong")).status).toBe(400);
+  expect((await del("Attempt one")).status).toBe(200);
+  expect(mt5Bindings()).toHaveLength(0);
+  expect(propData().accounts[0]?.journalAccountId).toBeNull();
+  expect(propData().entries).toHaveLength(2);
+});

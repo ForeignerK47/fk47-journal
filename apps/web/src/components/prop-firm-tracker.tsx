@@ -1,4 +1,5 @@
 "use client";
+import { DeleteProp } from "./prop-firm-forms";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDownLeft,
@@ -309,11 +310,11 @@ export function PropFirmTracker() {
     </div>
   );
   return (
-    <div>
+    <div className="firm-workspace">
       <FilterBar
         title="Prop firms"
         actions={
-          <div className="flex flex-wrap gap-2">
+          <div className="firm-actions flex flex-wrap gap-2">
             <Button
               size="sm"
               variant="outline"
@@ -562,7 +563,7 @@ export function PropFirmTracker() {
             <div
               role="tablist"
               aria-label="Prop tracker sections"
-              className="flex gap-2 overflow-x-auto"
+              className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"
             >
               {["overview", "accounts", "payouts", "ledger"].map((v) => (
                 <Button
@@ -860,7 +861,9 @@ export function PropFirmTracker() {
                       Show voided records
                     </label>
                   )}
-                  <p className="ml-auto text-xs text-muted-foreground">{rowCount} records</p>
+                  <p className="ml-auto text-xs text-muted-foreground">
+                    {rowCount} {rowCount === 1 ? "record" : "records"}
+                  </p>
                 </div>
                 {tab === "accounts" && (
                   <div className="grid gap-3 lg:grid-cols-2">
@@ -871,7 +874,7 @@ export function PropFirmTracker() {
                         ),
                       );
                       return (
-                        <Card key={a.id}>
+                        <Card key={a.id} className="min-w-0 [overflow-wrap:anywhere]">
                           <CardContent className="space-y-4 py-5">
                             <div className="flex items-start justify-between gap-3">
                               <div>
@@ -888,7 +891,7 @@ export function PropFirmTracker() {
                                 {label(a.status)}
                               </span>
                             </div>
-                            <div className="grid grid-cols-3 gap-2 text-sm">
+                            <div className="firm-totals grid grid-cols-3 gap-2 text-sm">
                               <div>
                                 <p className="text-xs text-muted-foreground">Net spend</p>
                                 {money(accountSummary.netSpend, a.currency)}
@@ -908,7 +911,7 @@ export function PropFirmTracker() {
                               {a.parentId ? ` · Follows ${name(a.parentId)}` : ""}. Cash follows the
                               selected dates.
                             </p>
-                            <div className="flex flex-wrap gap-1">
+                            <div className="firm-row-actions flex flex-wrap gap-1">
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -952,6 +955,7 @@ export function PropFirmTracker() {
                               >
                                 {a.archived ? "Restore" : "Archive"}
                               </Button>
+                              <DeleteProp account={a} disabled={readOnly} refresh={refresh} />
                             </div>
                           </CardContent>
                         </Card>

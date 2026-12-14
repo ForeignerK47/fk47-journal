@@ -1,3 +1,4 @@
+import { observeFirm } from "./ftm";
 import { sessionStart } from "./daily-target";
 import { floors } from "@/lib/account-rules";
 import { db } from "@/db";
@@ -18,6 +19,7 @@ export function recordRisk(
   at = Date.now(),
   heartbeat = false,
 ) {
+  observeFirm(account, at, s.balance, s.equity);
   const sql = db.$client,
     minute = Math.floor(at / 60000);
   const old = sql.prepare("select * from risk_state where account=?").get(account) as

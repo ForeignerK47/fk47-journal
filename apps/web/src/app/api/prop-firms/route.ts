@@ -35,6 +35,13 @@ export const POST = handler(async (request: Request) => {
     "Provide a tracker action.",
   );
   try {
+    if (body.createJournal || body.action === "account.delete")
+      requireValue(
+        request.headers.get("content-type")?.startsWith("application/json") &&
+          (request.headers.get("sec-fetch-site") === "same-origin" ||
+            request.headers.get("origin") === new URL(request.url).origin),
+        "Same-origin JSON required.",
+      );
     return ok(mutateProp(body));
   } catch (error) {
     if (error instanceof PropConflict) return bad(error.message, 409);

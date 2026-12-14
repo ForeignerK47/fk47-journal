@@ -1,0 +1,131 @@
+import { describe, it, expect } from "vitest";
+import {
+  blankProfile,
+  firmName,
+  objectives,
+  session,
+  limits,
+  stages,
+  type ObjectiveInput,
+} from "../src/lib/ftm";
+import type { Feed } from "../src/lib/risk";
+const now = Date.parse("2026-04-06T18:00:00Z");
+const profile: ObjectiveInput = {
+  profile: blankProfile,
+  name: "Test",
+  firm: firmName,
+  currency: "USD",
+  size: 25000,
+  program: "funded",
+  openedOn: "2026-04-01",
+  pending: false,
+  paidOn: null,
+  high: 25625,
+  session: session(now),
+  anchor: 25625,
+  low: 25625,
+};
+const trades = Array.from({ length: 5 }, (_, i) => ({
+  key: String(i),
+  quantity: 1,
+  symbol: "EURUSD",
+  openedAt: "2026-04-0" + (i + 1) + "T15:00:00Z",
+  closedAt: "2026-04-0" + (i + 1) + "T15:01:00Z",
+  netPnl: 125,
+}));
+const feed = {
+  currency: "USD",
+  initial: 25000,
+  trades,
+  s: { balance: 25625, equity: 25625, positions: [] },
+  full: now,
+} as unknown as Feed;
+describe("FTM checklist", () => {
+  it("observes the ET day boundary during both standard and daylight time", () => {
+    expect(session(Date.parse("2026-01-02T21:59Z"))).toBe("2026-01-02");
+    expect(session(Date.parse("2026-01-02T22:00Z"))).toBe("2026-01-03");
+    expect(session(Date.parse("2026-04-02T21:00Z"))).toBe("2026-04-03");
+  });
+  it("selects only applicable phases and limits", () => {
+    expect(limits("plus", "evaluation")).toMatchObject({ days: 3, profit: 8, shield: false });
+    expect(limits("addon", "verification")).toMatchObject({ profit: 5, shield: true });
+    expect(stages("nitro")).not.toContain("verification");
+    expect(limits("nitro", "evaluation")).toMatchObject({ profit: 10, consistency: 50, days: 0 });
+    expect(limits("nitro", "funded").consistency).toBe(45);
+    expect(stages("standard")).toEqual(["instant_funded"]);
+    expect(limits("pro", "instant_funded")).toMatchObject({
+      consistency: 15,
+      total: 3,
+      daily: 3,
+      lock: false,
+    });
+    expect(limits("instant", "instant_funded").lock).toBe(true);
+  });
+  it("requires five 0.5% days after fees, a current feed and no open trades", () => {
+    expect(objectives(feed, profile, now, false).ready).toBe(true);
+    expect(objectives(feed, profile, now, true).ready).toBe(false);
+    expect(
+      objectives({ ...feed, s: { ...feed.s!, positions: [{} as never] } }, profile, now, false)
+        .ready,
+    ).toBe(false);
+    const commissions = trades.map((t, i) => ({
+      positionId: t.key,
+      at: t.closedAt,
+      cash: 125 - (i === 0 ? 1 : 0),
+      paid: i === 0 ? 1 : 0,
+    }));
+    const row = objectives({ ...feed, commissions }, profile, now, false).rows.find(
+      (x) => x.label === "Qualifying days",
+    );
+    expect(row?.detail).toContain("4 / 5");
+  });
+  it("excludes fast funded winners, respects payout cycles, handles stale resets", () => {
+    const quick = trades.map((t) => ({ ...t, closedAt: t.openedAt }));
+    expect(objectives({ ...feed, trades: quick }, profile, now, false).net).toBe(0);
+    for (const override of [
+      { paidOn: "2026-04-03" },
+      { pending: true },
+      { anchor: null },
+      { low: 24625 },
+      { profile: { ...blankProfile, cycle: "2026-04-02" } },
+    ])
+      expect(objectives(feed, { ...profile, ...override }, now, false).ready).toBe(false);
+  });
+  it("uses peak balance with a capped Nitro floor and guards a missing reset", () => {
+    const p = { ...profile, profile: { ...blankProfile, plan: "nitro" as const }, high: 28000 };
+    expect(
+      objectives(feed, p, now, false).rows.find((x) => x.label.includes("Trailing"))?.detail,
+    ).toContain("$25,000.00");
+    expect(objectives(feed, { ...p, anchor: null }, now, false).unknown).toBe(true);
+    expect(
+      objectives(
+        feed,
+        { ...p, anchor: null, profile: { ...p.profile, resetDate: p.session, reset: 25500 } },
+        now,
+        false,
+      ).ready,
+    ).toBe(true);
+  });
+});
+it("shows Shield penalties without treating a reduced payout split as a hard breach", () => {
+  const result = objectives(
+    feed,
+    { ...profile, profile: { ...blankProfile, shieldCount: 2 } },
+    now,
+    false,
+  );
+  expect(result.share).toContain("40%");
+  expect(result.ready).toBe(true);
+  expect(
+    objectives(
+      feed,
+      {
+        ...profile,
+        program: "evaluation",
+        profile: { ...blankProfile, plan: "addon", shieldCount: 2 },
+      },
+      now,
+      false,
+    ).rows.find((x) => x.label === "Shield violations")?.ok,
+  ).toBe(false);
+});

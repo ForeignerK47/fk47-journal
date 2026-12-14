@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [The Journal Lab v1.2.0](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.2.0) — 2026-12-14
+
+- Create a trading account, prop firm record and expenses together, or link existing accounts without replacing the MT5 connection.
+- Track Funded Trader Markets evaluation objectives and estimated payout readiness, including missing data and remaining requirements.
+- Keep trading accounts and prop history independently removable with name confirmation. Archive remains available.
+- Improve account actions, tracker tabs and form spacing across window sizes and themes.
+
 ## [The Journal Lab v1.1.3](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.1.3) — 2026-12-14
 
 - Move auto-close to Today settings. Re-enable it explicitly after upgrading to JournalLabSync 1.201 to close positions at either enabled daily limit.

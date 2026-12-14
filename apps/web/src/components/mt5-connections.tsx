@@ -27,6 +27,7 @@ export function Mt5Connections({ onChange }: { onChange: () => void }) {
     }, 5000);
     return () => clearInterval(timer);
   }, [refresh]);
+  const [adding, toggle] = useState(false);
   const [token, setToken] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,6 +46,10 @@ export function Mt5Connections({ onChange }: { onChange: () => void }) {
     try {
       const result = await postJson<{ token?: string }>("/api/mt5-connections", body);
       setToken(result.token ?? "");
+      if (body.action === "create") {
+        toggle(false);
+        setForm({ name: "", login: "", server: "", currency: "USD", offset: "", zone: "" });
+      }
       refresh();
       onChange();
     } catch (e) {
@@ -55,41 +60,50 @@ export function Mt5Connections({ onChange }: { onChange: () => void }) {
   }
   return (
     <section className="m-4 space-y-3 rounded-lg border p-4">
-      <h2 className="font-semibold">MetaTrader 5 automatic sync</h2>
-      <p className="text-sm text-muted-foreground">
-        Create a dedicated account, then paste its token into the The Journal Lab MT5 EA
-        (JournalLabSync.mq5). Confirm your broker server time offset before connecting.
-      </p>
-      <form
-        className="grid gap-2 sm:grid-cols-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void act({ ...form, action: "create", offset: Number(form.offset) });
-        }}
-      >
-        {(["name", "login", "server", "currency", "offset", "zone"] as const).map((key) => (
-          <label key={key} className="text-sm">
-            {
-              {
-                name: "Account name",
-                login: "MT5 account number",
-                server: "MT5 server",
-                currency: "Account currency",
-                offset: "Broker UTC offset (minutes)",
-                zone: "Broker IANA timezone (optional)",
-              }[key]
-            }
-            <Input
-              required={key !== "zone"}
-              value={form[key]}
-              onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-            />
-          </label>
-        ))}
-        <Button type="submit" disabled={busy}>
-          Create MT5 connection
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">MetaTrader 5 automatic sync</h2>
+        <Button size="sm" variant="outline" onClick={() => toggle(!adding)}>
+          {adding ? "Cancel" : "+ Personal MT5 account"}
         </Button>
-      </form>
+      </div>
+      {adding && (
+        <>
+          <p className="text-sm text-muted-foreground">
+            Create a dedicated account, then paste its token into The Journal Lab MT5 EA
+            (JournalLabSync.mq5). Confirm your broker server time offset before connecting.
+          </p>
+          <form
+            className="grid gap-2 sm:grid-cols-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void act({ ...form, action: "create", offset: Number(form.offset) });
+            }}
+          >
+            {(["name", "login", "server", "currency", "offset", "zone"] as const).map((key) => (
+              <label key={key} className="text-sm">
+                {
+                  {
+                    name: "Account name",
+                    login: "MT5 account number",
+                    server: "MT5 server",
+                    currency: "Account currency",
+                    offset: "Broker UTC offset (minutes)",
+                    zone: "Broker IANA timezone (optional)",
+                  }[key]
+                }
+                <Input
+                  required={key !== "zone"}
+                  value={form[key]}
+                  onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+                />
+              </label>
+            ))}
+            <Button type="submit" disabled={busy}>
+              Create MT5 connection
+            </Button>
+          </form>
+        </>
+      )}
       {readError && <p role="alert">Unable to refresh MT5 status: {readError}</p>}
       {error && <p role="alert">{error}</p>}
       {token && (
@@ -104,7 +118,7 @@ export function Mt5Connections({ onChange }: { onChange: () => void }) {
       )}
       {data?.connections.map((c) => (
         <div key={c.accountId} className="flex flex-wrap items-center gap-2 border-t pt-2">
-          <div className="flex-1">
+          <div className="min-w-0 basis-full [overflow-wrap:anywhere]">
             <p>
               {c.name} · {c.login} · {c.server}
             </p>

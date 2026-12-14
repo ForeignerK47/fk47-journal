@@ -4,6 +4,7 @@ import { basket, distance, level as cashLevel } from "@/lib/position-levels";
 import { usePrivacy } from "@/components/privacy";
 import { position, clock, type Feed, type Position } from "@/lib/risk";
 import { convertRule, tradingStats, qualifyingDays } from "@/lib/account-rules";
+import { objectives, plans } from "@/lib/ftm";
 import { Cards } from "./cards";
 import { CardTitle } from "@/components/ui/card";
 import {
@@ -370,11 +371,21 @@ function Account({
     () => commissionTotals(a.commissions ?? [], c.zone, c.reset, today),
     [a.commissions, c.zone, c.reset, today],
   );
-  const gap = consistencyGap(stats.best, stats.total, c.best);
 
   const days = qualifyingDays(stats, c.dayGainPercent, initial);
   const age = (now - (a.samples.at(-1)?.at ?? 0)) / 1000;
   const stale = err || !s || age > c.stale || age < 0;
+  const result = useMemo(
+    () => (a.firm ? objectives(a, a.firm, now, stale || !!a.offline) : null),
+    [a, stale, Math.floor(now / 60000)],
+  );
+  const bestCap = result?.consistency ?? c.best;
+  const gap = consistencyGap(result?.best ?? stats.best, result?.net ?? stats.total, bestCap);
+  const consistency = result
+    ? result.net > 0
+      ? (result.best * 100) / result.net
+      : null
+    : stats.consistency;
   const { net, toProfit, toLoss } = liveMilestones(
     commissions.cash,
     stale ? undefined : s?.floating,
@@ -476,6 +487,71 @@ function Account({
       </div>
     );
   }
+  const panel =
+    result && a.firm ? (
+      <>
+        <div className="bar">
+          <h2>
+            <SlidersHorizontal />
+            {plans[a.firm.profile.plan]} ·{" "}
+            {result.funded ? "Funded" : a.firm.program === "verification" ? "Phase 2" : "Phase 1"}
+          </h2>
+          <a className="underline" href="/accounts">
+            Edit in Accounts
+          </a>
+        </div>
+        <div className="px-6 pb-4">
+          <b className={result.ready ? "positive" : ""}>
+            {result.funded ? "Payout" : "Evaluation"} ·{" "}
+            {result.ready
+              ? result.funded
+                ? "Eligible by tracked rules · verify with firm"
+                : "Tracked requirements met"
+              : result.rows.some((x) => x.ok === false && !x.advisory)
+                ? "Not yet eligible"
+                : result.unknown
+                  ? "Verification needed"
+                  : "Not yet eligible"}
+          </b>
+          <div className="mt-1 text-xs text-muted-foreground">
+            {a.firm.firm} · {cash(a.firm.size)} · 5 pm New York reset
+            {result.share ? " · " + result.share : ""}
+          </div>
+        </div>
+        <dl>
+          {result.rows.map((x) => (
+            <div key={x.label}>
+              <dt>{x.label}</dt>
+              <dd>
+                <span className={x.ok === null ? "" : x.ok ? "positive" : "negative"}>
+                  {x.ok === null ? "Check" : x.ok ? "Met" : x.advisory ? "Warning" : "Not met"}
+                </span>
+              </dd>
+              <dd className="detail">{x.detail}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="border-t px-6 py-4 text-xs leading-relaxed text-muted-foreground">
+          Estimate from recorded trades and observed balances. The current day can change. Verify
+          prior highs, gaps, trading restrictions, Shield history and KYC with the firm before
+          requesting a payout.{" "}
+          <a
+            className="underline"
+            href="https://intercom.help/fundedtradermarkets/en"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Official rules
+          </a>
+        </div>
+      </>
+    ) : null;
+  if (a.offline)
+    return (
+      <section className="rounded-xl border bg-card">
+        {panel ?? "Refresh to update the account."}
+      </section>
+    );
   return (
     <Cards
       account={a.id}
@@ -510,13 +586,13 @@ function Account({
               </CardTitle>
               <strong>{pnl(overall)}</strong>
             </div>
-            {c.best > 0 && (
+            {bestCap > 0 && (
               <div>
                 <CardTitle>
                   <ChartNoAxesCombined />
                   Consistency
                 </CardTitle>
-                <strong>{stats.consistency == null ? "—" : pct(stats.consistency)}</strong>
+                <strong>{consistency == null ? "—" : pct(consistency)}</strong>
                 <small title="Assumes the best day stays unchanged">
                   {gap == null
                     ? "Awaiting a profitable day"
@@ -916,7 +992,7 @@ function Account({
             )}
           </>
         ),
-        rules: (
+        rules: panel ?? (
           <>
             {editing ? (
               <Editor
@@ -1030,6 +1106,7 @@ export default function Risk() {
               timer = setTimeout(read, 0);
               return;
             }
+            if (a.offline) continue;
             a.trades = old.trades;
             a.commissions = old.commissions;
           }

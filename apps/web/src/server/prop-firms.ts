@@ -1,3 +1,6 @@
+import { plans, stages, firmName, type Profile } from "@/lib/ftm";
+import { createMt5 } from "./create-mt5";
+import { fromMinor } from "@/lib/prop-firms";
 import { and, count, desc, eq } from "drizzle-orm";
 import { db, accounts, propAccounts, propEntries, propReceipts, propAudit } from "@/db";
 import { requireValue, RequestError } from "./api";
@@ -110,15 +113,44 @@ const details = (body: Record<string, unknown>) => ({
 });
 const editReason = (body: Record<string, unknown>, old: unknown) =>
   old ? text(body.reason, "a reason for this change", 500) : "Created";
-export function mutateProp(body: Record<string, unknown>) {
+export function mutateProp(body: Record<string, unknown>): {
+  id: string;
+  token?: string;
+  accountId?: string;
+} {
   return db.transaction(() => {
     const id = idValue(body.id);
+    if (body.action === "account.delete") {
+      const old = db.select().from(propAccounts).where(eq(propAccounts.id, id)).get();
+      requireValue(old && body.confirm === old.name, "Type the account name to confirm.");
+      checkRevision(old, body.revision);
+      const sql = db.$client;
+      requireValue(
+        !sql.prepare("select 1 from prop_accounts where parent_id=?").get(id),
+        "Unlink later phases before deleting this account.",
+      );
+      const ids = "select id from prop_entries where account_id=?";
+      for (const statement of [
+        "delete from attachments where owner_type='prop-entry' and owner_id in (" + ids + ")",
+        "delete from attachments where owner_type='prop-account' and owner_id=?",
+        "delete from prop_audit where entity_type='entry' and entity_id in (" + ids + ")",
+        "delete from prop_audit where entity_type='account' and entity_id=?",
+        "delete from prop_receipts where payout_id in (" + ids + ")",
+        "delete from prop_entries where account_id=?",
+        "delete from prop_accounts where id=?",
+      ])
+        sql.prepare(statement).run(id);
+      return { id };
+    }
     if (body.action === "account.save") {
       const old = db.select().from(propAccounts).where(eq(propAccounts.id, id)).get();
       const code = currency(body.currency),
         parentId = optionalId(body.parentId),
         journalAccountId = optionalId(body.journalAccountId);
+      const profile = (body.profile === undefined ? old?.profile : body.profile) as
+        Profile | null | undefined;
       const values = {
+        profile: profile ?? null,
         firm: text(body.firm, "a firm name"),
         name: text(body.name, "an account or attempt name"),
         program: choice(body.program, PROP_PROGRAMS, "an account program"),
@@ -156,6 +188,41 @@ export function mutateProp(body: Record<string, unknown>) {
         !values.renewalOn || values.status === "active",
         "Clear the renewal reminder for a resolved account.",
       );
+      if (profile != null) {
+        requireValue(
+          typeof profile.plan === "string" &&
+            Object.hasOwn(plans, profile.plan) &&
+            typeof profile.cycle === "string" &&
+            typeof profile.resetDate === "string" &&
+            stages(profile.plan).includes(values.program) &&
+            [firmName, "FundedTraderMarkets", "FTM"].some(
+              (name) => name.toLowerCase() === values.firm.toLowerCase(),
+            ) &&
+            code === "USD" &&
+            values.sizeMinor &&
+            values.sizeMinor > 0,
+          "Choose an FTM plan, valid phase and positive USD size.",
+        );
+        requireValue(
+          Number.isSafeInteger(profile.shieldCount) && profile.shieldCount >= 0,
+          "Enter the confirmed number of Shield violations.",
+        );
+        for (const n of [profile.peak, profile.reset, profile.previousFast])
+          requireValue(Number.isFinite(n) && n >= 0, "Check objective amounts.");
+        if (profile.cycle)
+          requireValue(
+            date(profile.cycle, "cycle start", true) >= values.openedOn &&
+              values.program.includes("funded"),
+            "Check reward cycle start.",
+          );
+        if (profile.resetDate && !profile.reset)
+          requireValue(false, "Enter the higher balance or equity at reset.");
+        if (profile.reset) date(profile.resetDate, "session ending date", true);
+        requireValue(
+          !profile.peak || profile.peak >= values.sizeMinor / 100,
+          "Peak must be at least the starting size.",
+        );
+      }
       if (journalAccountId)
         requireValue(
           db
@@ -213,6 +280,54 @@ export function mutateProp(body: Record<string, unknown>) {
         );
       if (old && body.revision === 0 && same(old, values)) return { id };
       checkRevision(old, body.revision);
+      let token: string | undefined;
+      if (body.createJournal) {
+        requireValue(!old && !journalAccountId, "Choose a new account or a link.");
+        const kind = choice(
+          body.createJournal,
+          ["mt5", "manual", "import"] as const,
+          "journal type",
+        );
+        const initialBalance = Number(fromMinor(values.sizeMinor ?? 0, code));
+        if (kind === "mt5") {
+          const result = createMt5(
+            { ...(body.connection as object), action: "create", name: values.name, currency: code },
+            initialBalance,
+          );
+          values.journalAccountId = result.accountId;
+          token = result.token;
+        } else {
+          values.journalAccountId = newId();
+          db.insert(accounts)
+            .values({
+              id: values.journalAccountId,
+              name: values.name,
+              currency: code,
+              kind,
+              initialBalance,
+              createdAt: nowIso(),
+            })
+            .run();
+        }
+      }
+      if (profile && values.journalAccountId) {
+        const a = db.select().from(accounts).where(eq(accounts.id, values.journalAccountId)).get();
+        requireValue(a?.currency === code, "Link a USD journal account.");
+        if (!a.initialBalance)
+          db.update(accounts)
+            .set({ initialBalance: values.sizeMinor! / 100 })
+            .where(eq(accounts.id, a.id))
+            .run();
+        if (values.status === "active")
+          requireValue(
+            !db.$client
+              .prepare(
+                "select 1 from prop_accounts where journal_account_id=? and id<>? and status='active' and archived=0 and profile is not null",
+              )
+              .get(a.id, id),
+            "Resolve the previous FTM phase first.",
+          );
+      }
       const updated = {
         ...values,
         id,
@@ -226,13 +341,42 @@ export function mutateProp(body: Record<string, unknown>) {
         .onConflictDoUpdate({ target: propAccounts.id, set: updated })
         .run();
       audit("account", id, old, updated, editReason(body, old));
-      return { id };
+      if (!old && body.expenses !== undefined) {
+        requireValue(
+          Array.isArray(body.expenses) && body.expenses.length <= 30,
+          "Up to 30 expenses.",
+        );
+        for (const e of body.expenses)
+          mutateProp({
+            action: "entry.save",
+            revision: 0,
+            id: newId(),
+            kind: "expense",
+            accountId: id,
+            firm: values.firm,
+            currency: code,
+            amount: e?.amount,
+            category: e?.category,
+            occurredOn: e?.date || values.openedOn,
+            reference: e?.reference,
+          });
+      }
+      return body.createJournal ? { id, token, accountId: values.journalAccountId! } : { id };
     }
     if (body.action === "account.archive") {
       const old = db.select().from(propAccounts).where(eq(propAccounts.id, id)).get();
       requireValue(old, "Account not found.");
       checkRevision(old, body.revision);
       requireValue(typeof body.archived === "boolean", "Choose archive or restore.");
+      if (!body.archived && old.status === "active" && old.journalAccountId && old.profile)
+        requireValue(
+          !db.$client
+            .prepare(
+              "select 1 from prop_accounts where journal_account_id=? and id<>? and status='active' and archived=0 and profile is not null",
+            )
+            .get(old.journalAccountId, id),
+          "Resolve the current FTM phase before restoring this one.",
+        );
       const updated = {
         ...old,
         archived: body.archived,
