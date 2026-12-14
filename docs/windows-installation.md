@@ -6,7 +6,7 @@ Use Windows 10/11, Node.js LTS 22 or newer, internet access, and MT5 desktop for
 
 ## B. Download and install
 
-1. Download **The-Journal-Lab.zip** and **The-Journal-Lab.zip.sha256** from the [official release](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.1.1). Save both files in the same folder.
+1. Download **The-Journal-Lab.zip** and **The-Journal-Lab.zip.sha256** from the [official release](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.1.2). Save both files in the same folder.
 2. Open that folder in File Explorer. Click the address bar, type `powershell` and press Enter. Paste this command and press Enter to compare the files.
 
    ```powershell
@@ -37,7 +37,9 @@ Follow [the EA instructions](../bridges/mt5/README.md). Create a dedicated accou
 
 ## D. Updates
 
-Use Check for updates and Install update in Settings → About (sidebar in v1.0.0), or stop the server and run Update-Journal.cmd. Stable releases must have both ZIP and checksum assets. The new installation is created beside the old one; the old database is not overwritten. Keep the original stopped until migration finishes. Verify trades, account settings, connection and backups before deleting anything. With launcher v1.0.2 or later, a failed in-app updater attempts to restart the original journal. Check the CMD window first. Earlier launchers and manual updates may require starting the original folder yourself. A failed attempt may leave a .failed- folder containing private data. Keep it until recovery has been verified. Never start two copies at once. An existing destination folder blocks retry; inspect it and move it aside only after confirming it is not your working installation. Custom data paths or environment files require manual migration. The v1.0.0 → v1.0.1 Windows upgrade was locally verified with existing trade totals, MT5 reconnection, backup restoration and restart. Future upgrades still require validation.
+**From v1.1.1 or earlier**, stop the journal and save [Update-Journal.ps1](https://github.com/ForeignerK47/the-journal-lab/releases/download/v1.1.2/Update-Journal.ps1) over the same file in your existing installation. Verify the script SHA-256 against the release notes, then run **Update-Journal.cmd** there. After success, run **Start-Journal.cmd** in that folder. The older built-in updater still creates a sibling installation unless you replace the script first.
+
+**From v1.1.2 onward**, use Settings → About → Install update. Keep the launcher open and leave the application stopped during installation. The updater verifies the package, takes a recovery snapshot, temporarily stages program files, and builds at the original path. The entire apps/web/data directory stays in place. A failed build attempts rollback. If interrupted, preserve any .journal-stage-* directory for recovery. Custom data directories and environment files require manual migration.
 
 ### Replacing the original v1.1.0
 

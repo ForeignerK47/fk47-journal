@@ -31,13 +31,13 @@ try {
    try { & (Join-Path $root 'Update-Journal.ps1') -ExpectedRevision v1.0.2; throw 'Unexpected success' }
    catch { if ($_.Exception.Message -notlike 'Existing database not found*') { throw } }
    if (Test-Path $dest) { throw 'Retry blocked' }
-   if (@(Get-ChildItem $base -Directory -Filter '*.failed-*').Count -ne $attemptNumber) {throw 'Failed attempt lost'}
+   if (@(Get-ChildItem $base -Directory -Filter '*.failed-*').Count -ne 0) {throw 'Failed attempt leaked'}
    if (Get-ChildItem $base -Force -Filter '.journal-stage-*') {throw 'Stage leaked'}
  }
  New-Item -ItemType Directory -Path $dest | Out-Null
  Set-Content (Join-Path $dest 'keep') 'existing data'
  try { & (Join-Path $root 'Update-Journal.ps1'); throw 'Overwrite allowed' }
- catch { if ($_.Exception.Message -notlike 'Update folder already exists*') { throw } }
+ catch { if ($_.Exception.Message -notlike 'Existing database not found*') { throw } }
  if ((Get-Content (Join-Path $dest 'keep')) -ne 'existing data') { throw 'Existing data changed' }
 } finally {
  $env:JOURNAL_DATA_DIR = $originalData

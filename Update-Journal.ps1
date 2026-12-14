@@ -20,13 +20,12 @@ if (Test-Path $currentFile) {
 foreach ($name in @('The-Journal-Lab.zip','The-Journal-Lab.zip.sha256')) {
  if (@($release.assets | Where-Object { $_.name -ceq $name }).Count -ne 1) { throw 'Missing release asset.' }
 }
-$dest = Join-Path (Split-Path $root -Parent) ("The-Journal-Lab-" + $tag)
-if (Test-Path -LiteralPath $dest) { throw "Update folder already exists. Verify the existing installation before retrying: $dest" }
-$owned = $false
+$cleanup = $true
 $attempt = [guid]::NewGuid().ToString()
 $stage = Join-Path (Split-Path $root -Parent) (".journal-stage-" + $attempt)
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
 New-Item -ItemType Directory $tmp | Out-Null
+$lock = [IO.FileStream]::new((Join-Path $root '.journal-update.lock'),[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None,4096,[IO.FileOptions]::DeleteOnClose)
 try {
  $zip = Join-Path $tmp 'source.zip'
  $checksum = Join-Path $tmp 'checksum.txt'
@@ -39,58 +38,72 @@ try {
  Expand-Archive -LiteralPath $zip -DestinationPath $stage
  $source = Join-Path $stage 'TradingJournal'
  if ((Get-Content -LiteralPath (Join-Path $source 'JOURNAL_VERSION') -Raw).Trim() -cne $tag) { throw 'Package version mismatch.' }
- # Reserve the final path atomically before pnpm creates path-dependent links.
- [IO.Directory]::Move($source, $dest)
- $owned = $true
  $data = Join-Path $root 'apps\web\data'
- if (!(Test-Path (Join-Path $data 'journal.db'))) { throw 'Existing database not found; original installation unchanged.' }
- if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw 'Journal restarted during update; stop it and retry.' }
- if (Test-Path (Join-Path $dest 'apps\web\data')) { throw 'Unexpected data directory in downloaded source.' }
- # Build before taking the final snapshot, using an isolated temporary database.
- $buildData = Join-Path $tmp 'build-data'
- try {
-   $env:JOURNAL_DATA_DIR = $buildData
-   & (Join-Path $dest 'Install-Journal.cmd') --no-start
-   if ($LASTEXITCODE -ne 0) { throw 'Update build failed; original retained.' }
- } finally { Remove-Item Env:JOURNAL_DATA_DIR -ErrorAction SilentlyContinue }
- if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw 'Journal restarted during build; original retained.' }
- # Preserve an independent, verified pre-update snapshot outside either installation.
+ if (!(Test-Path -LiteralPath (Join-Path $data 'journal.db'))) { throw 'Existing database not found; original installation unchanged.' }
+ if (Test-Path -LiteralPath (Join-Path $source 'apps\web\data')) { throw 'Unexpected packaged data.' }
+ if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw 'Close the journal server first.' }
  $backupRoot = if ($env:JOURNAL_BACKUP_DIR) { $env:JOURNAL_BACKUP_DIR } else { Join-Path $env:USERPROFILE 'Downloads\TradingJournalBackups' }
  New-Item -ItemType Directory -Force -Path $backupRoot | Out-Null
- $preUpdate = Join-Path $backupRoot ("JournalLab-PreUpdate-" + [guid]::NewGuid().ToString() + ".db")
+ $preUpdate = Join-Path $backupRoot ("JournalLab-PreUpdate-" + $attempt + ".db")
  & node (Join-Path $root 'apps\web\upgrade-snapshot.cjs') (Join-Path $data 'journal.db') $preUpdate
  if ($LASTEXITCODE -ne 0) { throw 'Pre-update backup failed; original installation retained.' }
  Write-Host "Verified pre-update backup: $preUpdate"
- $newData = Join-Path $dest 'apps\web\data'
- if (Test-Path $newData) { throw 'Unexpected database created during build.' }
- New-Item -ItemType Directory -Path $newData | Out-Null
- # Run the new helper with the old installation's already installed SQLite module.
- $helper = Join-Path $dest 'apps\web\upgrade-snapshot.cjs'
- $oldNodePath = $env:NODE_PATH
- try {
-   $env:NODE_PATH = Join-Path $root 'apps\web\node_modules'
-   & node $helper (Join-Path $data 'journal.db') (Join-Path $newData 'journal.db') --copy-ancillary
-   if ($LASTEXITCODE -ne 0) { throw 'Database snapshot failed; original installation retained.' }
- } finally { $env:NODE_PATH = $oldNodePath }
- if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw 'Journal restarted during update; original retained.' }
- Write-Host "Original installation retained at $root. New installation: $dest"
- Write-Host 'Migration complete. Start only the new installation using Start-Journal.cmd.'
- if ($StartAfter) { Start-Process -FilePath (Join-Path $dest 'Start-Journal.cmd') -WorkingDirectory $dest }
-} catch {
- if ($owned) {
-   # Preserve all files, including any migrated data, outside the retry path.
-   $failed = $dest + ".failed-" + $attempt
-   try {
-     [IO.Directory]::Move($dest, $failed)
-     Write-Warning "Incomplete update retained at $failed"
-   } catch { Write-Warning "Could not isolate incomplete update at $dest. Close open files and inspect before retrying." }
+ # Keep the install path stable for pnpm junctions. Never relocate the data directory.
+ $swap = @'
+const fs=require("node:fs"),path=require("node:path"),cp=require("node:child_process");
+const [root,src,build]=process.argv.slice(2);
+const old=path.join(path.dirname(src),"rollback"), undo=[];
+function exists(p){return !!fs.lstatSync(p,{throwIfNoEntry:false})}
+function move(a,b){
+ fs.mkdirSync(path.dirname(b),{recursive:true});
+ fs.renameSync(a,b);
+}
+function install(dir){
+ const names=new Set(fs.readdirSync(path.join(src,dir)));
+ names.add("node_modules");
+ if(dir==="apps/web")names.add(".next");
+ for(const name of names){
+  const rel=dir?dir+"/"+name:name;
+  if(rel==="apps"||rel==="apps/web"){
+   if(!fs.lstatSync(path.join(root,rel)).isDirectory())throw Error("Invalid application directory");
+   install(rel);continue;
+  }
+  if(rel.toLowerCase()==="apps/web/data"||name===".git")throw Error("Reserved path");
+  const target=path.join(root,rel),saved=path.join(old,rel),incoming=path.join(src,rel);
+  if(name==="Update-Journal.cmd" && exists(target) && fs.readFileSync(target).equals(fs.readFileSync(incoming)))continue;
+  if(exists(target))move(target,saved);
+  undo.push(()=>{if(exists(target))move(target,path.join(path.dirname(src),"discard",rel));if(exists(saved))move(saved,target)});
+  if(exists(incoming))move(incoming,target);
  }
- throw
+}
+try{
+ install("");
+ const run=cp.spawnSync("cmd.exe",["/d","/c","Install-Journal.cmd","--no-start"],{cwd:root,stdio:"inherit",env:{...process.env,JOURNAL_DATA_DIR:build}});
+ if(run.status!==0||!exists(path.join(root,"apps/web/.next/BUILD_ID")))throw Error("Build failed");
+}catch(e){
+ console.error(e.message);
+ let failed=false;
+ for(const restore of undo.reverse())try{restore()}catch(err){failed=true;console.error(err.message)}
+ process.exit(failed?2:1);
+}
+'@
+ $cleanup = $false
+ $swap | & node - $root $source (Join-Path $tmp 'build-data')
+ $rc = $LASTEXITCODE
+ if ($rc -eq 1) { $cleanup = $true; throw 'Update build failed; original restored.' }
+ if ($rc -ne 0) { throw "Recovery required. Preserve $stage and $preUpdate." }
+ $cleanup = $true
+ Write-Host "Updated in place at $root"
+ $lock.Dispose()
+ if ($StartAfter) { Start-Process -FilePath (Join-Path $root 'Start-Journal.cmd') -WorkingDirectory $root }
 } finally {
+ if (!$cleanup) { Write-Warning "Recovery files retained at $stage" }
  foreach ($folder in @($stage,$tmp)) {
+   if ($folder -eq $stage -and !$cleanup) { continue }
    if (Test-Path -LiteralPath $folder) {
-     try { Remove-Item -LiteralPath $folder -Recurse -Force }
-     catch { Write-Warning "Temporary files retained at $folder" }
+     & node -e "require('node:fs').rmSync(process.argv[1],{recursive:true,force:true,maxRetries:3})" $folder
+     if ($LASTEXITCODE -ne 0) { Write-Warning "Temporary files retained at $folder" }
    }
  }
+ $lock.Dispose()
 }

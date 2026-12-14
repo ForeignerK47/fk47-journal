@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [The Journal Lab v1.1.2](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.1.2) — 2026-12-14
+
+- Update in place with a verified recovery snapshot and build rollback. Existing installations need the new updater script once.
+- Combine synchronization and position management in JournalLabSync 1.200. Remove the old separate closer.
+- Add daily auto-close control, full and partial closes, selected position closes and same-symbol TP/SL edits. Verify on demo before enabling trading.
+
 ## [The Journal Lab v1.1.1](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.1.1) — 2026-12-14
 
 - Show one signed net P&L in Today alongside commissions paid, win rate and closed trade count.
