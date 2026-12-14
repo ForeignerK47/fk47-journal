@@ -1,6 +1,10 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+if exist ".journal-update.lock" (
+ echo Update in progress. Wait for completion.
+ exit /b 1
+)
 if not exist "apps\web\.next\BUILD_ID" (
  echo Run Install-Journal.cmd first.
  pause

@@ -440,3 +440,30 @@
   display: block;
   margin-top: 5px;
 }
+.risk .trade-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  font-size: 14px;
+}
+.risk .inline-actions {
+  padding: 6px 0 0;
+}
+.risk .trade-tools button:not(.grip) {
+  padding: 5px 10px;
+  font-size: 13px;
+}
+.risk .trade-tools input {
+  width: 110px;
+}
+.risk th input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
+.risk .trade-tools button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

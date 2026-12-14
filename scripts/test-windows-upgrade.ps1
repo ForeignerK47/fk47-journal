@@ -58,9 +58,10 @@ try {
   Assert-RejectedUpdate 'Release checksum mismatch'
   $badChecksum = $false
   Assert-RejectedUpdate 'Update build failed'
-  if (@(Get-ChildItem -LiteralPath $fixture -Directory -Filter '*.failed-*').Count -ne 1) { throw 'Failed attempt lost' }
+  if (@(Get-ChildItem -LiteralPath $fixture -Directory -Filter '*.failed-*').Count -ne 0) { throw 'Failed attempt leaked' }
   Assert-Database $sourceDb
 
+  if ((Get-Content (Join-Path $original 'JOURNAL_VERSION')) -ne 'v1.0.1') {throw 'Rollback failed'}
   # Retry the same target with the tracked candidate, including the real installer.
   git -C "$PSScriptRoot/.." archive --format=zip --prefix=TradingJournal/ "--output=$archive" HEAD
   if ($LASTEXITCODE -ne 0) { throw 'Could not archive the candidate' }
@@ -69,12 +70,15 @@ try {
     [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($package,(Join-Path $stub 'JOURNAL_VERSION'),'TradingJournal/JOURNAL_VERSION') | Out-Null
   } finally { $package.Dispose() }
   & $scriptFile -ExpectedRevision v1.0.2
+  if (Test-Path -LiteralPath $installed) {throw 'Created sibling installation'}
+  $installed = $original
+  if ((Get-Content (Join-Path $original 'JOURNAL_VERSION')) -ne 'v1.0.2') {throw 'Version not updated'}
   if (!(Test-Path -LiteralPath (Join-Path $installed 'apps/web/.next/BUILD_ID'))) { throw 'Missing production build' }
   Assert-Database $sourceDb
   Assert-Database (Join-Path $installed 'apps/web/data/journal.db')
   $copies = @(Get-ChildItem -LiteralPath $env:JOURNAL_BACKUP_DIR -Filter 'JournalLab-PreUpdate-*.db')
-  if ($copies.Count -ne 1) { throw 'Expected one independent recovery copy' }
-  Assert-Database $copies[0].FullName
+  if ($copies.Count -ne 2) { throw 'Expected recovery copies for both builds' }
+  foreach ($copy in $copies) { Assert-Database $copy.FullName }
   if ((Get-Content (Join-Path $installed 'apps/web/data/note.txt')) -ne 'ancillary fixture') { throw 'Missing ancillary file' }
   Write-Host 'Verified Windows failure recovery, retry, production build and all three database copies.'
 } finally {

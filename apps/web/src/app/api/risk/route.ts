@@ -1,3 +1,4 @@
+import { controls, submit } from "@/server/controls";
 import { db } from "@/db";
 import { handler, ok, requireValue } from "@/server/api";
 import { mt5Bindings } from "@/server/mt5-connections";
@@ -18,7 +19,8 @@ export const GET = handler((req: Request) => {
     return new Response(null, { status: 204, headers: { "Cache-Control": "private, no-store" } });
   return ok(
     db.$client.transaction(() =>
-      mt5Bindings().flatMap(({ accountId: id, offset, zone }) => {
+      mt5Bindings().flatMap((binding) => {
+        const { accountId: id, offset, zone } = binding;
         const sql = db.$client;
         const a = sql
           .prepare(
@@ -56,6 +58,7 @@ export const GET = handler((req: Request) => {
               .all(id) as Deal[]);
         return [
           {
+            controls: controls(binding),
             commissions: live
               ? []
               : (sql
@@ -99,6 +102,15 @@ export const POST = handler(async (req: Request) => {
   const body = await req.json().catch(() => null);
   const binding = mt5Bindings().find((b) => b.accountId === body?.id);
   requireValue(binding, "Invalid account.");
+  if (body.scope === "trade") {
+    requireValue(
+      req.headers.get("sec-fetch-site") === "same-origin" &&
+        req.headers.get("x-journal-action") === "trade",
+      "Use the journal directly.",
+    );
+    submit(binding, body);
+    return ok({ saved: true });
+  }
   if (body.scope === "daily") {
     requireValue(
       [body.target, body.milestoneLoss].every((n) => Number.isFinite(n) && n >= 0),

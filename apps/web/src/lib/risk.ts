@@ -115,6 +115,7 @@ export type Monitor = {
 };
 export type Commission = { at: string; positionId: string; paid: number | null; cash?: number };
 export type Feed = {
+  controls?: { auto: boolean; status?: string };
   commissions?: Commission[];
   monitor?: Monitor | null;
   revision: number;

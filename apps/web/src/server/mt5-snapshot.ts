@@ -96,6 +96,9 @@ export function validateMt5Snapshot(value: unknown) {
       "triggerTarget",
       "triggerStart",
       "armedTarget",
+      "execution",
+      "ack",
+      "failed",
     ]),
   };
 }

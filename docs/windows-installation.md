@@ -6,7 +6,7 @@ Use Windows 10/11, Node.js LTS 22 or newer, internet access, and MT5 desktop for
 
 ## B. Download and install
 
-1. Download **The-Journal-Lab.zip** and **The-Journal-Lab.zip.sha256** from the [official release](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.1.1). Save both files in the same folder.
+1. Download **The-Journal-Lab.zip** and **The-Journal-Lab.zip.sha256** from the [official release](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.1.2). Save both files in the same folder.
 2. Open that folder in File Explorer. Click the address bar, type `powershell` and press Enter. Paste this command and press Enter to compare the files.
 
    ```powershell
@@ -33,11 +33,13 @@ The three CMD scripts are unsigned. Windows may mark files downloaded from the i
 
 ## C. Connect MT5
 
-Follow [the EA instructions](../bridges/mt5/README.md). Create a dedicated account connection in Accounts, enter the actual login, broker server, currency and broker timezone, and copy the token privately. Install and compile the supplied EA in MetaEditor. Allow http://127.0.0.1:3000 in MT5 WebRequest settings and attach the EA to one chart. Enable algorithmic trading for the EA. It reads trade history; it does not submit orders. Verify balance, closed trades, fees and timestamps against MT5. Keep both programs running. Check funded-account rules before using any EA.
+Follow [the EA instructions](../bridges/mt5/README.md). Create a dedicated account connection in Accounts, enter the actual login, broker server, currency and broker timezone, and copy the token privately. Install and compile the supplied EA in MetaEditor. Allow http://127.0.0.1:3000 in MT5 WebRequest settings and attach the EA to one chart. Enable algorithmic trading for the EA. It reads trade history and can close positions or modify TP and SL. Disable Algo Trading for monitoring only. Verify balance, closed trades, fees and timestamps against MT5. Keep both programs running. Check funded-account rules before using any EA.
 
 ## D. Updates
 
-Use Check for updates and Install update in Settings → About (sidebar in v1.0.0), or stop the server and run Update-Journal.cmd. Stable releases must have both ZIP and checksum assets. The new installation is created beside the old one; the old database is not overwritten. Keep the original stopped until migration finishes. Verify trades, account settings, connection and backups before deleting anything. With launcher v1.0.2 or later, a failed in-app updater attempts to restart the original journal. Check the CMD window first. Earlier launchers and manual updates may require starting the original folder yourself. A failed attempt may leave a .failed- folder containing private data. Keep it until recovery has been verified. Never start two copies at once. An existing destination folder blocks retry; inspect it and move it aside only after confirming it is not your working installation. Custom data paths or environment files require manual migration. The v1.0.0 → v1.0.1 Windows upgrade was locally verified with existing trade totals, MT5 reconnection, backup restoration and restart. Future upgrades still require validation.
+**From v1.1.1 or earlier**, stop the journal and save [Update-Journal.ps1](https://github.com/ForeignerK47/the-journal-lab/releases/download/v1.1.2/Update-Journal.ps1) over the same file in your existing installation. Verify the script SHA-256 against the release notes, then run **Update-Journal.cmd** there. After success, run **Start-Journal.cmd** in that folder. The older built-in updater still creates a sibling installation unless you replace the script first.
+
+**From v1.1.2 onward**, use Settings → About → Install update. Keep the launcher open and leave the application stopped during installation. The updater verifies the package, takes a recovery snapshot, temporarily stages program files, and builds at the original path. The entire apps/web/data directory stays in place. A failed build attempts rollback. If interrupted, preserve any .journal-stage-* directory for recovery. Custom data directories and environment files require manual migration.
 
 ### Replacing the original v1.1.0
 
@@ -75,4 +77,4 @@ Version 1.0.2 and later report backup health under Settings → About and retrie
 
 Stop the server, remove the EA from its chart if no longer needed, preserve database and external backups, then delete only the intended installation directory. Node.js can be uninstalled separately if no other applications need it.
 
-The optional [MT5 profit closer](../bridges/mt5/README.md#optional-account-wide-profit-closer) requires separate compilation and activation. It can close all positions on the account. Test on demo first.
+The optional [MT5 profit closer](../bridges/mt5/README.md#position-controls) is part of JournalLabSync 1.200 and requires activation under Today. It can close all positions on the account. Test on demo first.
