@@ -24,12 +24,12 @@ it("stores scoped readings and changes, enforces request origin, filters account
     .values({ id: accountId, kind: "import", name: "Demo", createdAt: new Date().toISOString() })
     .run();
   const token = saveMt5Binding({ accountId, ...identity, offset: 0 });
-  const write = (origin: string, config: typeof defaults) =>
+  const write = (origin: string, config: typeof defaults, initial?: number) =>
     POST(
       new Request(url, {
         method: "POST",
         headers: { origin, "content-type": "application/json" },
-        body: JSON.stringify({ id: accountId, config }),
+        body: JSON.stringify({ id: accountId, config, initial }),
       }),
     );
   expect((await write("https://example.org", defaults)).status).toBe(400);
@@ -104,6 +104,16 @@ it("stores scoped readings and changes, enforces request origin, filters account
   expect(
     (await GET(new Request(url + "?live=1", { headers: { "x-risk-reading": stamp } }))).status,
   ).toBe(204);
+  const updated = { ...defaults, days: 5, dayGainPercent: 0.5, best: 40, percentView: true };
+  expect((await write(origin, { ...updated, days: 1.5 }, 100)).status).toBe(400);
+  expect((await write(origin, { ...updated, best: 101 }, 100)).status).toBe(400);
+  expect((await write(origin, updated, -1)).status).toBe(400);
+  expect((await write(origin, updated, 25000)).status).toBe(200);
+  const [compact] = await (await GET(new Request(url + "?compact=1"))).json();
+  expect(compact.initial).toBe(25000);
+  expect(compact.config).toEqual(updated);
+  expect(compact.samples).toHaveLength(1);
+  expect(compact.events).toEqual([]);
   db.delete(accounts).run();
   expect(db.$client.prepare("select * from risk_log").all()).toHaveLength(0);
 });

@@ -4,6 +4,7 @@ import { mt5Bindings } from "@/server/mt5-connections";
 import { defaults, type Feed, type Reading, type Deal } from "@/lib/risk";
 export const dynamic = "force-dynamic";
 export const GET = handler((req: Request) => {
+  const compact = new URL(req.url).searchParams.has("compact");
   const live = new URL(req.url).searchParams.has("live");
   const stamp = mt5Bindings()
     .map(({ accountId }) => {
@@ -44,7 +45,7 @@ export const GET = handler((req: Request) => {
           | undefined;
         const samples = sql
           .prepare("select * from risk_log where account=? order by minute desc limit ?")
-          .all(id, live ? 2 : 46080)
+          .all(id, compact ? 1 : live ? 2 : 46080)
           .reverse() as Reading[];
         const trades = live
           ? []
@@ -65,8 +66,8 @@ export const GET = handler((req: Request) => {
             initial: a.initial_balance,
             s: JSON.parse(a.snapshot_json || "null"),
             config: { ...defaults, zone: zone || "UTC", ...JSON.parse(state?.config || "{}") },
-            events: JSON.parse(state?.events || "[]"),
-            first: JSON.parse(state?.positions || "{}"),
+            events: compact ? [] : JSON.parse(state?.events || "[]"),
+            first: compact ? {} : JSON.parse(state?.positions || "{}"),
             full: state?.full_sync ?? null,
             samples,
             trades,
@@ -105,6 +106,15 @@ export const POST = handler(async (req: Request) => {
       }),
     "Invalid rules.",
   );
+  requireValue(
+    c.best <= 100 && Number.isSafeInteger(c.days) && (!c.dayGainPercent || c.days > 0),
+    "Check consistency and minimum trading days.",
+  );
+  if (body.initial !== undefined)
+    requireValue(
+      Number.isFinite(body.initial) && body.initial > 0,
+      "Enter a positive starting balance.",
+    );
   try {
     new Intl.DateTimeFormat("en", { timeZone: c.zone });
   } catch {
@@ -133,10 +143,20 @@ export const POST = handler(async (req: Request) => {
       /^[A-Z]{3}$/.test(c.reporting),
     "Check event windows, limits, reporting currency, reset and session times.",
   );
-  db.$client
-    .prepare(
-      "insert into risk_state(account,config) values(?,?) on conflict(account) do update set monitor=case when json_extract(config,'$.zone')=json_extract(excluded.config,'$.zone') and json_extract(config,'$.reset')=json_extract(excluded.config,'$.reset') and json_extract(config,'$.basis')=json_extract(excluded.config,'$.basis') then monitor else json_set(monitor,'$.day','','$.base',null) end,config=excluded.config",
-    )
-    .run(body.id, JSON.stringify(c));
+  db.$client.transaction(() => {
+    if (body.initial !== undefined) {
+      requireValue(
+        db.$client
+          .prepare("update accounts set initial_balance=? where id=? and archived_at is null")
+          .run(body.initial, body.id).changes === 1,
+        "Account unavailable.",
+      );
+    }
+    db.$client
+      .prepare(
+        "insert into risk_state(account,config) values(?,?) on conflict(account) do update set monitor=case when json_extract(config,'$.zone')=json_extract(excluded.config,'$.zone') and json_extract(config,'$.reset')=json_extract(excluded.config,'$.reset') and json_extract(config,'$.basis')=json_extract(excluded.config,'$.basis') then monitor else json_set(monitor,'$.day','','$.base',null) end,config=excluded.config",
+      )
+      .run(body.id, JSON.stringify(c));
+  })();
   return ok({ saved: true });
 });

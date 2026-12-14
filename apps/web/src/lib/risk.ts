@@ -72,6 +72,8 @@ export const fields = {
 export type Limit = keyof typeof fields;
 export const defaults = {
   ...(Object.fromEntries(Object.keys(fields).map((k) => [k, 0])) as Record<Limit, number>),
+  dayGainPercent: 0,
+  percentView: false,
   warn: 75,
   stale: 30,
   zone: "UTC",
