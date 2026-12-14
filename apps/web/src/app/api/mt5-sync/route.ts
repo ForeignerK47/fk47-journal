@@ -1,3 +1,4 @@
+import { dailyHeader } from "@/server/daily-target";
 import { recordRisk } from "@/server/risk-log";
 import { foreignExecution } from "@/db/bootstrap";
 import { authenticateMt5 } from "@/server/mt5-connections";
@@ -18,6 +19,15 @@ export const POST = handler(
     const binding = authenticateMt5(request.headers.get("authorization"));
     if (!binding) return bad("Unauthorized", 401);
     const { accountId, login, server, offset, zone } = binding;
+    const reply = (result: unknown) => {
+      const row = db.$client
+        .prepare("select config from risk_state where account=?")
+        .get(accountId) as { config: string | null } | undefined;
+      const config = row?.config ? JSON.parse(row.config) : null;
+      return ok(result, {
+        headers: { "X-Journal-Session": config ? dailyHeader(config, binding, Date.now()) : "0" },
+      });
+    };
     const account = db.select().from(accounts).where(eq(accounts.id, accountId)).get();
     requireValue(
       account && !account.archivedAt && account.kind === "import",
@@ -75,13 +85,13 @@ export const POST = handler(
         );
         requireValue(!mixed, "Use a new account; do not mix imports.");
         recordMt5Levels(accountId, snapshot, new Date().toISOString());
-        recordRisk(accountId, snapshot, false);
+        recordRisk(accountId, snapshot, false, Date.now(), true);
         db.update(accounts)
           .set({ snapshotJson: JSON.stringify(snapshot), lastSyncAt: new Date().toISOString() })
           .where(eq(accounts.id, accountId))
           .run();
       });
-      return ok({ heartbeat: true });
+      return reply({ heartbeat: true });
     }
     const incremental = body.mode === "incremental";
     const existing = listExecutions(accountId).map((e) => {
@@ -162,6 +172,26 @@ export const POST = handler(
       );
     }
     return db.transaction(() => {
+      // A newer EA can supply the missing breakdown for already reconciled tickets.
+      // Never change the combined fee used for trade P&L.
+      const backfill = db.$client.prepare(
+        "update executions set import_metadata_json=json_set(import_metadata_json,'$.commissionPaid',?) where account_id=? and id=?",
+      );
+      for (const d of body.deals) {
+        const previous = known.get(d.ticket);
+        if (!previous || d.commissionPaid === undefined) continue;
+        requireValue(
+          Number.isFinite(d.commissionPaid) && d.commissionPaid >= 0,
+          "Invalid commission.",
+        );
+        if (previous.meta.commissionPaid === undefined)
+          backfill.run(d.commissionPaid, accountId, previous.id);
+        else
+          requireValue(
+            previous.meta.commissionPaid === d.commissionPaid,
+            "Previously synced commission changed.",
+          );
+      }
       const result = insertExecutions(
         accountId,
         incremental ? rows : rows.filter((r) => !known.has(r.importMetadata!.id)),
@@ -184,7 +214,7 @@ export const POST = handler(
         })
         .where(eq(accounts.id, accountId))
         .run();
-      return ok(result);
+      return reply(result);
     });
   },
   { public: true },

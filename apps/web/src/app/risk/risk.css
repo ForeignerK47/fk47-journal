@@ -136,20 +136,6 @@
 .risk small {
   margin-right: auto;
 }
-@media (max-width: 1000px) {
-  .risk :is(.summary, dl, .inputs) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: 14px;
-  }
-}
-@media (max-width: 480px) {
-  .risk :is(.inputs, dl) {
-    grid-template-columns: 1fr;
-  }
-  .risk .summary > div {
-    padding: 0 10px;
-  }
-}
 .risk section .bar {
   padding: 14px 20px 14px 36px;
 }
@@ -238,4 +224,219 @@
 .risk #daily-targets .inputs {
   padding: 16px 36px 0;
   grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+}
+.risk section {
+  container-type: inline-size;
+}
+.risk .commission-note {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  padding: 0 20px 12px 36px;
+}
+.risk .daily {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.risk .summary > div,
+.risk .daily > div,
+.risk .milestones > div,
+.risk .inputs > * {
+  min-width: 0;
+}
+.risk .milestones .flex {
+  flex-wrap: wrap;
+}
+@container (max-width: 960px) {
+  .risk table,
+  .risk tbody {
+    display: block;
+  }
+  .risk thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .risk tbody tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px 16px;
+    padding: 14px 18px;
+    border-top: 1px solid var(--border);
+    white-space: normal;
+    align-items: start;
+  }
+  .risk table tbody tr > :is(th, td) {
+    text-align: left;
+    border: none;
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+  .risk tbody th {
+    grid-column: 1/4;
+    font-size: 16px;
+  }
+  .risk tbody td:last-child {
+    grid-area: 1 / 4;
+    text-align: right;
+    font-weight: 600;
+    font-size: 16px;
+  }
+  .risk tbody td:not(:last-child)::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted-foreground);
+    font-size: 12px;
+  }
+}
+@container (max-width: 850px) {
+  .risk .summary,
+  .risk .daily {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 14px 0;
+    gap: 14px 0;
+  }
+  .risk .daily {
+    padding-top: 0;
+  }
+  .risk .summary > div,
+  .risk .daily > div {
+    padding: 0 16px;
+  }
+  .risk .summary > div:is(:first-child, :nth-child(3)) {
+    padding-left: 32px;
+  }
+  .risk :is(.summary, .daily) > div:nth-child(odd) {
+    border-left: 0;
+  }
+  .risk .summary > div:nth-child(5) {
+    grid-column: 1/-1;
+    display: flex;
+    gap: 6px 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+  }
+  .risk .summary > div:nth-child(5) strong {
+    font-size: 17px;
+    margin: 0;
+  }
+  .risk .summary > div:nth-child(5) small {
+    margin: 0 0 0 auto;
+  }
+  .risk .milestones {
+    padding: 14px 16px;
+    gap: 14px;
+  }
+  .risk .commission-note {
+    padding-inline: 16px;
+  }
+  .risk section .bar {
+    padding: 10px 14px 12px 34px;
+    min-height: 48px;
+  }
+  .risk .inputs,
+  .risk #daily-targets .inputs {
+    padding: 10px 16px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .risk dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 0;
+  }
+  .risk dl > div {
+    padding: 14px;
+  }
+  .risk section form fieldset .bar:last-child {
+    padding-left: 16px;
+    justify-content: flex-end;
+  }
+  .risk fieldset small {
+    flex-basis: 100%;
+  }
+}
+@container (max-width:560px) {
+  .risk tbody tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 16px;
+    padding: 12px 16px;
+  }
+  .risk tbody th {
+    grid-column: 1;
+  }
+  .risk tbody td:last-child {
+    grid-area: 1/2;
+  }
+  .risk .daily > div > div,
+  .risk .summary > div > div {
+    font-size: 10px;
+    letter-spacing: 0.04em;
+  }
+  .risk .summary > div > div {
+    gap: 5px;
+  }
+  .risk .daily strong,
+  .risk .summary strong {
+    font-size: clamp(15px, 5cqi, 21px);
+  }
+  .risk .summary > div:nth-child(5) small {
+    font-size: 12px;
+  }
+  .risk .milestones {
+    font-size: 12px;
+  }
+  .risk .inputs,
+  .risk #daily-targets .inputs {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .risk form :is(input, select) {
+    font-size: 16px;
+  }
+  .risk .bar {
+    gap: 6px;
+  }
+  .risk .bar .text-muted-foreground {
+    font-size: 12px;
+  }
+  .risk dd:not(.detail) {
+    font-size: 16px;
+  }
+  .risk .detail {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 640px) {
+  .risk {
+    padding: 12px;
+    gap: 12px;
+  }
+  .risk h1 {
+    font-size: 21px;
+  }
+  .risk header select {
+    width: 100%;
+  }
+  .risk .bar button.daily-gear {
+    padding: 9px;
+  }
+}
+.risk .target-hit {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+  color: var(--profit);
+}
+.risk .target-hit > div > div,
+.risk .milestones small {
+  font-weight: 400;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.risk .milestones small {
+  display: block;
+  margin-top: 5px;
 }

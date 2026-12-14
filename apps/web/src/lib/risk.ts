@@ -103,6 +103,8 @@ export type Monitor = {
   day: string;
   high: number;
   endHigh: number;
+  reached?: number;
+  cashToday?: number;
   highBalance?: number;
   lastBalance: number;
   highDay: number;
@@ -111,7 +113,9 @@ export type Monitor = {
   gap: boolean;
   breaches: { day: string; at: number; equity: number; floor: number; kind: string }[];
 };
+export type Commission = { at: string; positionId: string; paid: number | null; cash?: number };
 export type Feed = {
+  commissions?: Commission[];
   monitor?: Monitor | null;
   revision: number;
   id: string;

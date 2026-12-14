@@ -6,7 +6,7 @@ Use Windows 10/11, Node.js LTS 22 or newer, internet access, and MT5 desktop for
 
 ## B. Download and install
 
-1. Download **The-Journal-Lab.zip** and **The-Journal-Lab.zip.sha256** from the [official release](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.1.0). Save both files in the same folder.
+1. Download **The-Journal-Lab.zip** and **The-Journal-Lab.zip.sha256** from the [official release](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.1.1). Save both files in the same folder.
 2. Open that folder in File Explorer. Click the address bar, type `powershell` and press Enter. Paste this command and press Enter to compare the files.
 
    ```powershell
@@ -74,3 +74,5 @@ Version 1.0.2 and later report backup health under Settings → About and retrie
 ## G. Uninstall
 
 Stop the server, remove the EA from its chart if no longer needed, preserve database and external backups, then delete only the intended installation directory. Node.js can be uninstalled separately if no other applications need it.
+
+The optional [MT5 profit closer](../bridges/mt5/README.md#optional-account-wide-profit-closer) requires separate compilation and activation. It can close all positions on the account. Test on demo first.

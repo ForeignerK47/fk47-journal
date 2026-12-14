@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [The Journal Lab v1.1.1](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.1.1) — 2026-12-14
+
+- Show one signed net P&L in Today alongside commissions paid, win rate and closed trade count.
+- Adapt risk cards and position details to the available window width.
+- Add commission paid per open position. Recompile JournalLabSync 1.101 to separate deal commissions from swaps and fees.
+- Include live open P&L in both daily milestones. Show a checkmark when the daily net profit target is reached.
+- Add an optional [MT5 profit closer](bridges/mt5/README.md#optional-account-wide-profit-closer) for all account positions. Disabled by default. Test on demo first.
+
 ## [The Journal Lab v1.1.0](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.1.0) — 2026-12-14
 
 - Reissued v1.1.0 with four draggable Risk management cards for the account overview, Today, open positions and account rules.

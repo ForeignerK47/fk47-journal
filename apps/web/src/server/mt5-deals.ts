@@ -35,6 +35,10 @@ export function mapMt5Deals(
         Number.isFinite(d.price) &&
         typeof d.fee === "number" &&
         Number.isFinite(d.fee) &&
+        (d.commissionPaid === undefined ||
+          (typeof d.commissionPaid === "number" &&
+            Number.isFinite(d.commissionPaid) &&
+            d.commissionPaid >= 0)) &&
         typeof d.profit === "number" &&
         Number.isFinite(d.profit),
       "Invalid MT5 deal.",
@@ -83,6 +87,7 @@ export function mapMt5Deals(
         group,
         order: Number(ticket),
         preserveFee: true,
+        ...(d.commissionPaid !== undefined ? { commissionPaid: d.commissionPaid } : {}),
         ...(d.entry !== "in" ? { reportedGrossPnl: Number(d.profit) } : {}),
       },
     });

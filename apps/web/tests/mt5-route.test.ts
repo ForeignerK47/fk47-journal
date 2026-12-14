@@ -91,6 +91,25 @@ it("reconciles full and fractional incremental history, guards snapshots with an
   expect((await send([close, next], "incremental")).status).toBe(200);
   expect((await send([...history, next])).status).toBe(200);
   expect(db.select().from(executions).all()).toHaveLength(4);
+  const { GET } = await import("../src/app/api/risk/route");
+  const feed = async () =>
+    (await (await GET(new Request(origin + "/api/risk?compact=1"))).json())[0];
+  expect((await feed()).commissions.every((x: { paid: number | null }) => x.paid === null)).toBe(
+    true,
+  );
+  const enriched = [...history, next].map((d) => ({ ...d, commissionPaid: 0.6 }));
+  expect((await send(enriched)).status).toBe(200);
+  expect((await send(enriched)).status).toBe(200);
+  expect((await send([{ ...next, commissionPaid: 9 }], "incremental")).status).toBe(400);
+  expect((await send([{ ...next, commissionPaid: -1 }], "incremental")).status).toBe(400);
+  const report = await feed();
+  expect(report.commissions).toHaveLength(4);
+  expect(
+    report.commissions.every(
+      (x: { paid: number; positionId: string }) => x.paid === 0.6 && x.positionId === "1",
+    ),
+  ).toBe(true);
+  expect(report.trades.find((t: { closedAt: string }) => t.closedAt).netPnl).toBe(9);
   const plan = db.$client
     .prepare(
       `EXPLAIN QUERY PLAN SELECT 1 FROM executions WHERE account_id=? AND (${foreignExecution}) LIMIT 1`,

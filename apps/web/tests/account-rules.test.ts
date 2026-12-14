@@ -31,7 +31,7 @@ it("converts between starting balance percentages and cash", () => {
   expect(convertRule(1250, 25000, true)).toBe(5);
   expect(convertRule(0.5, 25000, false)).toBe(125);
 });
-import { consistencyGap, floors } from "../src/lib/account-rules";
+import { commissionTotals, consistencyGap, floors } from "../src/lib/account-rules";
 import { defaults } from "../src/lib/risk";
 it("uses closed trades for today's totals across reset, including break-even trades", () => {
   const d = tradingStats(
@@ -75,4 +75,24 @@ it("separates daily peaks, overall peaks and closing highs, locking only on bala
   expect(floors(locked, 10000, m, m.day, 10200).overall).toBe(9500);
   expect(floors(locked, 10000, m, m.day, 10500).overall).toBe(10050);
   expect(floors(locked, 10000, { ...m, highBalance: 10500 }, m.day, 10100).overall).toBe(10050);
+});
+
+it("counts only today's commission charges and keeps all fills for each open position", () => {
+  const rows = [
+    { positionId: "1", at: "2026-12-14T03:59Z", paid: 1 },
+    { positionId: "1", at: "2026-12-14T04:00Z", paid: 2 },
+    { positionId: "2", at: "2026-12-14T05:00Z", paid: 0.5 },
+  ];
+  const totals = commissionTotals(rows, "UTC", "04:00", "2026-12-14");
+  expect(totals.daily).toBe(2.5);
+  expect(totals.positions.get("1")).toBe(3);
+  const missing = commissionTotals(
+    [...rows, { ...rows[1]!, paid: null }],
+    "UTC",
+    "04:00",
+    "2026-12-14",
+  );
+  expect(missing.daily).toBeNull();
+  expect(missing.positions.get("1")).toBeNull();
+  expect(missing.positions.get("2")).toBe(0.5);
 });

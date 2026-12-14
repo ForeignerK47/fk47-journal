@@ -6,6 +6,7 @@ import { convertRule, tradingStats, qualifyingDays } from "@/lib/account-rules";
 import { Cards } from "./cards";
 import { CardTitle } from "@/components/ui/card";
 import {
+  CircleCheck,
   Settings,
   Wallet,
   Scale,
@@ -16,7 +17,7 @@ import {
   SlidersHorizontal,
   Layers3,
 } from "lucide-react";
-import { floors, consistencyGap } from "@/lib/account-rules";
+import { liveMilestones, commissionTotals, floors, consistencyGap } from "@/lib/account-rules";
 import "./risk.css";
 const models: Record<string, string> = {
   Static: "Static",
@@ -25,7 +26,19 @@ const models: Record<string, string> = {
   Locked: "Lock after profit target",
 };
 
-const pct = (x: number) => x.toLocaleString("en-US", { maximumFractionDigits: 4 }) + "%";
+const columns = [
+  "Symbol",
+  "Lots",
+  "Entry price",
+  "Current price",
+  "TP",
+  "SL",
+  "Gain at TP",
+  "Loss at SL",
+  "Commissions paid",
+  "P&L",
+];
+const pct = (x: number) => x.toLocaleString("en-US", { maximumFractionDigits: 2 }) + "%";
 const color = (x: number) => (x > 0 ? "positive" : x < 0 ? "negative" : "");
 const limits = {
   profit: "Profit target",
@@ -111,7 +124,8 @@ function DailyTargets({ a, close }: { a: Feed; close: (saved: boolean) => void }
         </div>
         <div className="bar">
           <small role="status">
-            {error || "Personal targets use today’s net closed P&L. Enter 0 to turn either off."}
+            {error ||
+              "Targets include open P&L and paid deal costs. Enter 0 to turn either off. Auto-close requires the separate MT5 closer and a matching cash target."}
           </small>
           <button type="button" onClick={() => close(false)}>
             Cancel
@@ -336,11 +350,25 @@ function Account({
     () => tradingStats(a.trades, c.zone, c.reset, today),
     [a.trades, c.zone, c.reset, today],
   );
+  const commissions = useMemo(
+    () => commissionTotals(a.commissions ?? [], c.zone, c.reset, today),
+    [a.commissions, c.zone, c.reset, today],
+  );
   const gap = consistencyGap(stats.best, stats.total, c.best);
-  const net = stats.profit + stats.loss;
+
   const days = qualifyingDays(stats, c.dayGainPercent, initial);
   const age = (now - (a.samples.at(-1)?.at ?? 0)) / 1000;
   const stale = err || !s || age > c.stale || age < 0;
+  const { net, toProfit, toLoss } = liveMilestones(
+    commissions.cash,
+    stale ? undefined : s?.floating,
+    c.target,
+    c.milestoneLoss,
+  );
+  const hit =
+    c.target > 0 &&
+    (toProfit === 0 || (a.monitor?.day === today && a.monitor.reached === c.target));
+  const armed = !stale && c.target > 0 && s?.armedTarget === c.target;
   const money = new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: a.currency,
@@ -448,12 +476,12 @@ function Account({
             </div>
             <div className="daily">
               <div>
-                <CardTitle>Profit</CardTitle>
-                <strong>{pnl(stats.profit)}</strong>
+                <CardTitle>Live net P&L</CardTitle>
+                <strong>{pnl(net)}</strong>
               </div>
               <div>
-                <CardTitle>Loss</CardTitle>
-                <strong>{pnl(stats.loss)}</strong>
+                <CardTitle>Commissions paid</CardTitle>
+                <strong>{cash(commissions.daily)}</strong>
               </div>
               <div>
                 <CardTitle>Win rate</CardTitle>
@@ -463,11 +491,13 @@ function Account({
                 <CardTitle>Closed trades</CardTitle>
                 <strong>{stats.count}</strong>
               </div>
-              <div>
-                <CardTitle>Net P&L</CardTitle>
-                <strong>{pnl(net)}</strong>
-              </div>
             </div>
+            {(commissions.daily === null ||
+              s?.positions.some((p) => commissions.positions.get(p.id) == null)) && (
+              <div className="commission-note">
+                Missing commissions? Sync full history with JournalLabSync 1.101.
+              </div>
+            )}
             {dailyOpen ? (
               <DailyTargets
                 a={a}
@@ -478,35 +508,53 @@ function Account({
               />
             ) : (
               <div className="milestones">
+                {hit ? (
+                  <div className="target-hit" role="status">
+                    <CircleCheck size={20} />
+                    <div>
+                      Today’s profit target reached
+                      <div>
+                        {stale
+                          ? "Check positions in MT5"
+                          : s?.positions.length
+                            ? "Positions still open · Check MT5"
+                            : "Come back tomorrow"}
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
                 {(
                   [
-                    ["Profit target", c.target, net],
-                    ["Loss limit", c.milestoneLoss, -net],
+                    ["Profit target", c.target, toProfit],
+                    ["Loss limit", c.milestoneLoss, toLoss],
                   ] as const
-                ).map(([label, goal, progress]) => (
-                  <div key={label}>
-                    <div className="flex justify-between gap-2">
-                      <span>
-                        {label}
-                        {goal > 0 ? " · " + cash(goal) : ""}
-                      </span>
-                      <span>
-                        {!goal
-                          ? "Off"
-                          : progress >= goal
-                            ? "Reached"
-                            : cash(goal - progress) + " left"}
-                      </span>
+                ).map(([label, goal, left], index) =>
+                  hit && index === 0 ? null : (
+                    <div key={label}>
+                      <div className="flex justify-between gap-2">
+                        <span>
+                          {label}
+                          {goal > 0 ? " · " + cash(goal) : ""}
+                        </span>
+                        <span>
+                          {!goal
+                            ? "Off"
+                            : left == null
+                              ? "Waiting for MT5"
+                              : left === 0
+                                ? "Reached"
+                                : cash(left) + " left"}
+                        </span>
+                      </div>
+                      {goal > 0 && left != null && (
+                        <progress aria-label={label} max={goal} value={Math.max(0, goal - left)} />
+                      )}
+                      {index === 0 && goal > 0 && (
+                        <small>{armed ? "Auto-close armed" : "Auto-close not confirmed"}</small>
+                      )}
                     </div>
-                    {goal > 0 && (
-                      <progress
-                        aria-label={label}
-                        max={goal}
-                        value={Math.min(goal, Math.max(0, progress))}
-                      />
-                    )}
-                  </div>
-                ))}
+                  ),
+                )}
               </div>
             )}
           </>
@@ -533,17 +581,7 @@ function Account({
                 <table>
                   <thead>
                     <tr>
-                      {[
-                        "Symbol",
-                        "Lots",
-                        "Entry price",
-                        "Current price",
-                        "TP",
-                        "SL",
-                        "Gain at TP",
-                        "Loss at SL",
-                        "P&L",
-                      ].map((h) => (
+                      {columns.map((h) => (
                         <th key={h}>{h}</th>
                       ))}
                     </tr>
@@ -561,14 +599,21 @@ function Account({
                       return (
                         <tr key={p.id}>
                           <th scope="row">{p.symbol}</th>
-                          <td>{p.quantity}</td>
-                          <td>{p.entry}</td>
-                          <td>{live ? p.price : "—"}</td>
-                          <td>{p.tp || "—"}</td>
-                          <td>{p.sl || "—"}</td>
-                          <td>{live ? pnl(p.tpValue) : "—"}</td>
-                          <td>{live ? pnl(p.slValue) : "—"}</td>
-                          <td>{pnl(p.profit)}</td>
+                          {[
+                            p.quantity,
+                            p.entry,
+                            live ? p.price : "—",
+                            p.tp || "—",
+                            p.sl || "—",
+                            live ? pnl(p.tpValue) : "—",
+                            live ? pnl(p.slValue) : "—",
+                            cash(commissions.positions.get(p.id)),
+                            pnl(p.profit),
+                          ].map((value, i) => (
+                            <td key={columns[i + 1]} data-label={columns[i + 1]}>
+                              {value}
+                            </td>
+                          ))}
                         </tr>
                       );
                     })}
@@ -695,6 +740,7 @@ export default function Risk() {
               return;
             }
             a.trades = old.trades;
+            a.commissions = old.commissions;
           }
         last = feeds;
         time(Date.now());

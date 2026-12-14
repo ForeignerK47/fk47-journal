@@ -1,4 +1,4 @@
-import { clock, type Rules, type Monitor, type Deal } from "./risk";
+import { clock, type Commission, type Rules, type Monitor, type Deal } from "./risk";
 
 export function tradingStats(trades: Deal[], zone: string, reset: string, today?: string) {
   const { day } = clock(zone, reset);
@@ -91,4 +91,31 @@ export function floors(
       initial > 0 && c.total ? (locked ? c.lockFloor : Math.min(cap, anchor - c.total)) : null,
     locked,
   };
+}
+
+export function commissionTotals(rows: Commission[], zone: string, reset: string, today: string) {
+  const { day } = clock(zone, reset);
+  let daily: number | null = 0,
+    cash = 0;
+  const positions = new Map<string, number | null>();
+  for (const { at, positionId, paid, cash: result } of rows) {
+    const prior = positions.get(positionId);
+    positions.set(positionId, prior === null || paid === null ? null : (prior ?? 0) + paid);
+    if (day(Date.parse(at)) === today) {
+      cash += result ?? 0;
+      daily = daily === null || paid === null ? null : daily + paid;
+    }
+  }
+  return { daily, positions, cash };
+}
+
+export function liveMilestones(
+  cash: number,
+  floating: number | undefined,
+  goal: number,
+  loss: number,
+) {
+  if (floating == null) return { net: null, toProfit: null, toLoss: null };
+  const net = Math.round((cash + floating) * 1e8) / 1e8;
+  return { net, toProfit: Math.max(0, goal - net), toLoss: Math.max(0, loss + net) };
 }

@@ -93,6 +93,9 @@ export function validateMt5Snapshot(value: unknown) {
       "mode",
       "floating",
       "serverTime",
+      "triggerTarget",
+      "triggerStart",
+      "armedTarget",
     ]),
   };
 }
