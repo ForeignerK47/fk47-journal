@@ -222,3 +222,20 @@
 .risk progress::-moz-progress-bar {
   background: var(--fill);
 }
+.risk .bar button.daily-gear {
+  padding: 7px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted-foreground);
+}
+.risk .bar button.daily-gear:is(:hover, [aria-expanded="true"]) {
+  color: var(--foreground);
+  background: var(--accent);
+}
+.risk #daily-targets {
+  border-top: 1px solid var(--border);
+}
+.risk #daily-targets .inputs {
+  padding: 16px 36px 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+}

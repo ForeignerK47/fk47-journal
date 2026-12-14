@@ -12,6 +12,8 @@ Each position shows its symbol, lots, entry and current prices, TP, SL, projecte
 
 Drag the six-dot handle on a card to move it. With the handle focused, press Space, use the arrow keys and press Space again. Each account remembers its card order in this browser.
 
+Select the gear beside the date on **Today** to set your personal profit target and loss limit. Choose account currency or a percentage of starting balance, then select **Save targets**.
+
 Today groups trades by closing time using the account reset. Profit adds positive net closes and loss adds negative net closes. Win rate divides profitable closes by all closes, including break-even trades. Personal milestones use today's net closed P&L. For example, with +80 net, a 300 profit target is 220 away and a 200 loss limit is 280 away. Set either milestone to zero to switch it off. These settings are independent of the account loss limits.
 
 ## Edit account rules

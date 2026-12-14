@@ -131,6 +131,25 @@ it("stores scoped readings and changes, enforces request origin, filters account
   const [after] = await (await GET(new Request(url))).json();
   expect(after.monitor.highBalance).toBe(26000);
   expect(after.monitor.breaches.at(-1)).toMatchObject({ kind: "Overall", floor: 25000 });
+  const scoped = (data: object) =>
+    POST(
+      new Request(url, {
+        method: "POST",
+        headers: { origin, "content-type": "application/json" },
+        body: JSON.stringify({ id: accountId, ...data }),
+      }),
+    );
+  expect((await scoped({ scope: "daily", target: -1, milestoneLoss: 100 })).status).toBe(400);
+  expect(
+    (await scoped({ scope: "daily", target: 300, milestoneLoss: 100, initial: 1 })).status,
+  ).toBe(200);
+  const read = async () => (await (await GET(new Request(url))).json())[0];
+  expect(await read()).toMatchObject({
+    initial: 25000,
+    config: { ...lock, target: 300, milestoneLoss: 100 },
+  });
+  expect((await scoped({ scope: "rules", config: { ...lock, best: 33 } })).status).toBe(200);
+  expect((await read()).config).toMatchObject({ target: 300, milestoneLoss: 100, best: 33 });
   db.delete(accounts).run();
   expect(db.$client.prepare("select * from risk_log").all()).toHaveLength(0);
 });

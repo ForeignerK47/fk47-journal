@@ -6,6 +6,7 @@ import { convertRule, tradingStats, qualifyingDays } from "@/lib/account-rules";
 import { Cards } from "./cards";
 import { CardTitle } from "@/components/ui/card";
 import {
+  Settings,
   Wallet,
   Scale,
   Activity,
@@ -30,11 +31,97 @@ const limits = {
   profit: "Profit target",
   daily: "Daily loss limit",
   total: "Max loss limit",
-  target: "Personal daily profit target",
-  milestoneLoss: "Personal daily loss limit",
 };
 type Key = keyof typeof limits;
 const keys = Object.keys(limits) as Key[];
+
+function DailyTargets({ a, close }: { a: Feed; close: (saved: boolean) => void }) {
+  const [percent, setPercent] = useState(a.config.percentView && a.initial > 0);
+  const [values, setValues] = useState(() =>
+    [a.config.target, a.config.milestoneLoss].map((n) =>
+      String(percent ? convertRule(n, a.initial, true) : n),
+    ),
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function save() {
+    setBusy(true);
+    setError("");
+    const [target, milestoneLoss] = values.map((v) =>
+      percent ? convertRule(Number(v), a.initial, false) : Number(v),
+    );
+    try {
+      const res = await fetch("/api/risk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: a.id, scope: "daily", target, milestoneLoss }),
+      });
+      if (!res.ok) throw Error((await res.json()).error || "Check the daily targets.");
+      close(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to save daily targets.");
+      setBusy(false);
+    }
+  }
+  return (
+    <form
+      id="daily-targets"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <fieldset disabled={busy}>
+        <div className="inputs">
+          {["Daily profit target", "Daily loss limit"].map((label, i) => (
+            <label key={label}>
+              {label} ({percent ? "%" : a.currency})
+              <input
+                required
+                type="number"
+                min="0"
+                step="any"
+                value={values[i]}
+                onChange={(e) => setValues(values.map((v, j) => (i === j ? e.target.value : v)))}
+              />
+            </label>
+          ))}
+          <label>
+            Units
+            <select
+              value={percent ? "percent" : "cash"}
+              onChange={(e) => {
+                const next = e.target.value === "percent";
+                setValues(
+                  values.map((v) =>
+                    v === "" ? "" : String(convertRule(Number(v), a.initial, next)),
+                  ),
+                );
+                setPercent(next);
+              }}
+            >
+              <option value="cash">
+                {a.currency === "USD" ? "$ Amount" : a.currency + " amount"}
+              </option>
+              <option disabled={!(a.initial > 0)} value="percent">
+                % of starting balance
+              </option>
+            </select>
+          </label>
+        </div>
+        <div className="bar">
+          <small role="status">
+            {error || "Personal targets use today’s net closed P&L. Enter 0 to turn either off."}
+          </small>
+          <button type="button" onClick={() => close(false)}>
+            Cancel
+          </button>
+          <button className="primary">{busy ? "Saving…" : "Save targets"}</button>
+        </div>
+      </fieldset>
+    </form>
+  );
+}
 
 function Editor({ a, close }: { a: Feed; close: (saved: boolean) => void }) {
   const c = a.config;
@@ -93,7 +180,7 @@ function Editor({ a, close }: { a: Feed; close: (saved: boolean) => void }) {
       const res = await fetch("/api/risk", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: a.id, initial: Number(initial), config }),
+        body: JSON.stringify({ id: a.id, scope: "rules", initial: Number(initial), config }),
       });
       if (!res.ok) throw Error((await res.json()).error || "Check the rules and try again.");
       close(true);
@@ -178,7 +265,7 @@ function Editor({ a, close }: { a: Feed; close: (saved: boolean) => void }) {
         </div>
         <div className="inputs">
           {input("Starting balance (" + a.currency + ")", initial, start, 0.01)}
-          {keys.slice(0, 3).map((k) => (
+          {keys.map((k) => (
             <div key={k}>
               {input(limits[k] + " (" + (percent ? "%" : a.currency) + ")", values[k], (v) =>
                 set({ ...values, [k]: v }),
@@ -197,13 +284,6 @@ function Editor({ a, close }: { a: Feed; close: (saved: boolean) => void }) {
           )}
         </div>
         <div className="inputs">
-          {keys.slice(3).map((k) => (
-            <div key={k}>
-              {input(limits[k] + " (" + (percent ? "%" : a.currency) + ")", values[k], (v) =>
-                set({ ...values, [k]: v }),
-              )}
-            </div>
-          ))}
           {choice("Consistency rule", consistent, enableCap)}
           {consistent && input("Best day cap (%)", best, cap, 0.000001, 100)}
         </div>
@@ -249,6 +329,7 @@ function Account({
   refresh: () => void;
 }) {
   const { s, config: c, initial } = a;
+  const [dailyOpen, openDaily] = useState(false);
   const [editing, edit] = useState(false);
   const today = clock(c.zone, c.reset).day(now);
   const stats = useMemo(
@@ -354,6 +435,16 @@ function Account({
                 Today
               </h2>
               <span className="text-muted-foreground">{today}</span>
+              <button
+                type="button"
+                aria-label="Daily target settings"
+                aria-expanded={dailyOpen}
+                aria-controls={dailyOpen ? "daily-targets" : undefined}
+                className="daily-gear"
+                onClick={() => openDaily(!dailyOpen)}
+              >
+                <Settings size={17} />
+              </button>
             </div>
             <div className="daily">
               <div>
@@ -377,37 +468,47 @@ function Account({
                 <strong>{pnl(net)}</strong>
               </div>
             </div>
-            <div className="milestones">
-              {(
-                [
-                  ["Profit target", c.target, net],
-                  ["Loss limit", c.milestoneLoss, -net],
-                ] as const
-              ).map(([label, goal, progress]) => (
-                <div key={label}>
-                  <div className="flex justify-between gap-2">
-                    <span>
-                      {label}
-                      {goal > 0 ? " · " + cash(goal) : ""}
-                    </span>
-                    <span>
-                      {!goal
-                        ? "Off"
-                        : progress >= goal
-                          ? "Reached"
-                          : cash(goal - progress) + " left"}
-                    </span>
+            {dailyOpen ? (
+              <DailyTargets
+                a={a}
+                close={(saved) => {
+                  openDaily(false);
+                  if (saved) refresh();
+                }}
+              />
+            ) : (
+              <div className="milestones">
+                {(
+                  [
+                    ["Profit target", c.target, net],
+                    ["Loss limit", c.milestoneLoss, -net],
+                  ] as const
+                ).map(([label, goal, progress]) => (
+                  <div key={label}>
+                    <div className="flex justify-between gap-2">
+                      <span>
+                        {label}
+                        {goal > 0 ? " · " + cash(goal) : ""}
+                      </span>
+                      <span>
+                        {!goal
+                          ? "Off"
+                          : progress >= goal
+                            ? "Reached"
+                            : cash(goal - progress) + " left"}
+                      </span>
+                    </div>
+                    {goal > 0 && (
+                      <progress
+                        aria-label={label}
+                        max={goal}
+                        value={Math.min(goal, Math.max(0, progress))}
+                      />
+                    )}
                   </div>
-                  {goal > 0 && (
-                    <progress
-                      aria-label={label}
-                      max={goal}
-                      value={Math.min(goal, Math.max(0, progress))}
-                    />
-                  )}
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </>
         ),
         positions: (

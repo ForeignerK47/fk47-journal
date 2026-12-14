@@ -88,10 +88,28 @@ export const POST = handler(async (req: Request) => {
     "Same-origin JSON required.",
   );
   const body = await req.json().catch(() => null);
-  requireValue(
-    body?.config && mt5Bindings().some((b) => b.accountId === body.id),
-    "Invalid account.",
-  );
+  const binding = mt5Bindings().find((b) => b.accountId === body?.id);
+  requireValue(binding, "Invalid account.");
+  if (body.scope === "daily") {
+    requireValue(
+      [body.target, body.milestoneLoss].every((n) => Number.isFinite(n) && n >= 0),
+      "Enter non-negative daily targets.",
+    );
+    const config = {
+      ...defaults,
+      zone: binding.zone || "UTC",
+      target: body.target,
+      milestoneLoss: body.milestoneLoss,
+    };
+    db.$client
+      .prepare(
+        `insert into risk_state(account,config) values(?,?)
+      on conflict(account) do update set config=json_set(coalesce(config,excluded.config),'$.target',?,'$.milestoneLoss',?)`,
+      )
+      .run(body.id, JSON.stringify(config), body.target, body.milestoneLoss);
+    return ok({ saved: true });
+  }
+  requireValue(body.config, "Invalid rules.");
   const c = body.config as typeof defaults;
   requireValue(
     Object.keys(c).length === Object.keys(defaults).length &&
@@ -145,6 +163,14 @@ export const POST = handler(async (req: Request) => {
     "Check event windows, limits, reporting currency, reset and session times.",
   );
   db.$client.transaction(() => {
+    if (body.scope === "rules") {
+      const saved = db.$client
+        .prepare("select config from risk_state where account=?")
+        .get(body.id) as { config: string | null } | undefined;
+      const current = JSON.parse(saved?.config || "{}");
+      c.target = current.target ?? 0;
+      c.milestoneLoss = current.milestoneLoss ?? 0;
+    }
     if (c.trail === "Locked") {
       const initial =
         body.initial ??
