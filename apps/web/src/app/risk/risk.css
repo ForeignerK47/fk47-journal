@@ -245,7 +245,7 @@
 .risk .milestones .flex {
   flex-wrap: wrap;
 }
-@container (max-width: 960px) {
+@container (max-width: 1160px) {
   .risk table,
   .risk tbody {
     display: block;
@@ -466,4 +466,183 @@
 .risk .trade-tools button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+.risk .signal {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  color: var(--loss);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, currentColor 14%, transparent),
+    0 0 9px currentColor;
+}
+.risk .signal.enabled {
+  color: var(--profit);
+}
+.risk label.auto-option,
+.risk label.position-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.risk label.auto-option {
+  padding: 8px 20px;
+  font-size: 14px;
+}
+.risk label.position-name > *,
+.risk label.auto-option input {
+  margin: 0;
+  width: auto;
+  display: inline;
+}
+.risk label.position-name input,
+.risk label.auto-option input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+}
+.risk .position-name span {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.risk .position-name small,
+.risk .pips,
+.risk h2 small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.risk .pips {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+.risk .trade-tools.inline-actions {
+  display: inline-flex;
+  gap: 0;
+  padding: 0;
+  margin-top: 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  overflow: hidden;
+  background: var(--background);
+}
+.risk .inline-actions button:not(.grip) {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 6px 11px;
+  font-size: 12px;
+  min-height: 32px;
+}
+.risk .inline-actions button:not(.grip) + button {
+  border-left: 1px solid var(--border);
+}
+.risk .inline-actions button:not(.grip):hover {
+  background: var(--accent);
+}
+.risk .exit-position {
+  color: var(--loss) !important;
+}
+.risk form.trade-tools {
+  background: var(--background);
+  margin: 8px 16px 14px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  align-items: end;
+}
+.risk form.trade-tools strong,
+.risk form.trade-tools small {
+  flex-basis: 100%;
+}
+.risk form.trade-tools label {
+  flex: 1;
+  min-width: 90px;
+}
+.risk form.trade-tools input {
+  width: 100%;
+}
+@container (max-width:560px) {
+  .risk .inline-actions button:not(.grip) {
+    min-height: 40px;
+    padding: 5px 9px;
+  }
+  .risk form.trade-tools select {
+    width: 100%;
+  }
+  .risk .position-name {
+    font-size: 14px;
+  }
+}
+@container (max-width: 560px) {
+  .risk table tbody tr > th[scope="row"] {
+    display: contents;
+  }
+  .risk tbody tr {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+  .risk .position-name {
+    grid-area: 1/1;
+    gap: 4px 6px;
+  }
+  .risk .trade-tools.inline-actions {
+    grid-area: 2/1/3/-1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0;
+  }
+  .risk .inline-actions button:not(.grip) {
+    min-height: 42px;
+    font-size: 13px;
+  }
+  .risk table tbody tr > td:last-child {
+    text-align: right;
+  }
+}
+.risk form.trade-tools {
+  scroll-margin-block: 90px 24px;
+}
+.risk form.trade-tools strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+.risk .bulk-actions button:not(.grip),
+.risk form.trade-tools button:not(.grip) {
+  min-height: 36px;
+  padding-inline: 14px;
+}
+.risk .inline-actions button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+@container (max-width:560px) {
+  .risk .bulk-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-inline: 16px;
+  }
+  .risk .bulk-actions .clear-selection:nth-child(3) {
+    grid-column: 1/-1;
+  }
+  .risk .bulk-actions button:not(.grip),
+  .risk form.trade-tools button:not(.grip),
+  .risk .inline-actions button:not(.grip) {
+    min-height: 44px;
+    padding-inline: 6px;
+  }
+  .risk form.trade-tools button:not(.grip) {
+    flex: 1 1 42%;
+  }
+  .risk form.trade-tools label {
+    flex: 1 1 42%;
+  }
+  .risk form.trade-tools select,
+  .risk form.trade-tools input {
+    min-height: 44px;
+    font-size: 16px;
+  }
 }

@@ -14,7 +14,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
 </div>
 
-> **The Journal Lab v1.1.2** · [Download the Windows CMD package and SHA-256 checksum](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.1.2). Back up your journal before upgrading. Verify MT5 synchronization on a demo account before relying on it for a live or funded account.
+> **The Journal Lab v1.1.3** · [Download the Windows CMD package and SHA-256 checksum](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.1.3). Back up your journal before upgrading. Verify MT5 synchronization on a demo account before relying on it for a live or funded account.
 
 At the bottom of the desktop sidebar, click the sun for a light theme or the moon for a dark theme. The highlighted icon shows your selection. **Privacy mode** sits just below it.
 
@@ -176,7 +176,7 @@ A checksum detects corruption or mismatch against the published checksum; it is 
 
 Windows may show **Unknown publisher** or **Windows protected your PC** for the unsigned `Install-Journal.cmd`, `Start-Journal.cmd` or `Update-Journal.cmd` scripts. Cancel the prompt while you check the download.
 
-1. Confirm you downloaded both files from the [official release](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.1.2) and verified the SHA-256 checksum above. **Stop if the values differ.**
+1. Confirm you downloaded both files from the [official release](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.1.3) and verified the SHA-256 checksum above. **Stop if the values differ.**
 2. In File Explorer, right-click the verified **The-Journal-Lab.zip** and choose **Properties → General**. If **Unblock** appears under Security, check it, then select **Apply → OK**.
 3. Choose **Extract All** into a new, empty folder. If you already extracted the ZIP, repeat extraction into a different empty folder. Preserve your existing installation and data.
 4. If **Unblock** is absent or a warning persists, follow the [Windows troubleshooting steps](docs/windows-installation.md#unsigned-cmd-files). Keep Windows security protections enabled.
@@ -356,7 +356,7 @@ For a versioned stable installation launched with Start-Journal.cmd:
 2. Review installed and latest stable version.
 3. If a newer version is available, save your work and click Install update.
 4. Follow the CMD window. The server will stop for migration.
-   **From v1.1.1 or earlier**, stop the journal and save [Update-Journal.ps1](https://github.com/ForeignerK47/the-journal-lab/releases/download/v1.1.2/Update-Journal.ps1) over the same file in your existing installation. Verify the script SHA-256 against the release notes, then run **Update-Journal.cmd** there. After success, run **Start-Journal.cmd** in that folder. The older built-in updater still creates a sibling installation unless you replace the script first.
+   **From v1.1.1 or earlier**, stop the journal and save [Update-Journal.ps1](https://raw.githubusercontent.com/ForeignerK47/the-journal-lab/eb74f17b879565e2b7def7d0191ebd9ac23513d2/Update-Journal.ps1) over the same file in your existing installation. Verify the script SHA-256 against the release notes, then run **Update-Journal.cmd** there. After success, run **Start-Journal.cmd** in that folder. The older built-in updater still creates a sibling installation unless you replace the script first.
 
 **From v1.1.2 onward**, use Settings → About → Install update. Keep the launcher open and leave the application stopped during installation. The updater verifies the package, takes a recovery snapshot, temporarily stages program files, and builds at the original path. The entire apps/web/data directory stays in place. A failed build attempts rollback. If interrupted, preserve any .journal-stage-* directory for recovery. Custom data directories and environment files require manual migration.
 

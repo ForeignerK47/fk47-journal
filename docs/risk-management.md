@@ -1,6 +1,6 @@
 # Risk management
 
-Choose a connected MT5 account in **Risk management**. Keep the journal and terminal running. The [unified EA](../bridges/mt5/README.md) version 1.200 supplies current prices, floating P&L and projected trade results. Older versions can leave fields blank.
+Choose a connected MT5 account in **Risk management**. Keep the journal and terminal running. The [unified EA](../bridges/mt5/README.md) version 1.201 supplies current prices, floating P&L and projected trade results. Older versions can leave fields blank.
 
 ## Account totals and positions
 
@@ -10,7 +10,7 @@ Each position shows its symbol, lots, entry and current prices, TP, SL, projecte
 
 ### Commissions paid
 
-Compile JournalLabSync 1.200 and reload it with your existing connection token. The first full sync fills in the breakdown on matching historical deals. Today adds commission charges on buy and sell executions within the trading day, including entries still open. Each open position shows all recorded commission charges for its MT5 position identifier, including partial exits and earlier days. These totals can differ.
+Compile JournalLabSync 1.201 and reload it with your existing connection token. The first full sync fills in the breakdown on matching historical deals. Today adds commission charges on buy and sell executions within the trading day, including entries still open. Each open position shows all recorded commission charges for its MT5 position identifier, including partial exits and earlier days. These totals can differ.
 
 Only charges from `DEAL_COMMISSION` count. Swaps, other fees, rebates and standalone account adjustments are excluded. The display does not subtract commissions again from net P&L. A dash indicates missing deal data. Verify against the broker history.
 
@@ -24,7 +24,7 @@ Both remaining amounts use live net P&L. Today adds this session's buy and sell 
 
 At the profit target a checkmark replaces the progress bar. Verify any remaining positions in MT5. Once flat, Today shows “Come back tomorrow” until reset. The checkmark records reaching the target even if exit costs reduce the final result.
 
-The [unified EA](../bridges/mt5/README.md#position-controls) can submit close requests. It closes all open positions regardless of origin. Execution time and final proceeds are not guaranteed. The loss limit remains informational.
+The [unified EA](../bridges/mt5/README.md#position-controls) can submit close requests. It closes all open positions regardless of origin. Execution time and final proceeds are not guaranteed. The Today loss limit can trigger automatic closing. Account rule limits remain informational.
 
 ## Edit account rules
 
@@ -39,3 +39,11 @@ Select **Edit rules**. Starting balance is shared with Accounts. Choose an amoun
 - **Minimum trading days** counts each distinct trading day once. Trade placement counts the opening day of a recorded trade, including one still open. Net gain counts days whose total net closed profit reaches the required percentage of starting balance. For example, 0.5% of 25,000 requires 125. Closes are grouped by the account's reset time.
 
 Save rules separately for each account. Calculations depend on synchronized history. Check your firm's rules and broker records before relying on the figures. The unified EA can submit close and level modification requests.
+
+## Position actions
+
+Use JournalLabSync 1.201. Under Today → gear, check auto-close and save to apply both daily limits. This starts off after the upgrade. Verify trading permissions in MT5. The dot indicates the saved setting. Wait for MT5 confirmation before relying on it.
+
+Select two or more positions in one symbol and direction to enter a combined TP or SL in account currency. Enter positive magnitudes. Blank leaves a level unchanged. Shared prices reflect lot-weighted entries, tick values and paid commissions. BE moves a single stop to cover paid commissions if market price permits. For partially closed positions these calculations use the remaining volume and all recorded commissions on that identifier, excluding realized results. Tick rounding, currency conversion, swap, future charges and slippage can change actual results. Check MT5 for individual rejections.
+
+Signed distances use conventional FX pips (ten points for three or five decimals) and the minimum tick for other instruments. Short IDs show only the final two digits. Verify full identifiers in the confirmation.

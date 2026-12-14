@@ -66,6 +66,9 @@ export function validateMt5Snapshot(value: unknown) {
       ...(currency(meta.profitCurrency) ? { profitCurrency: currency(meta.profitCurrency) } : {}),
       ...extra(p, [
         "forex",
+        "tickSize",
+        "pipSize",
+        "profitUnit",
         "price",
         "point",
         "step",
@@ -96,6 +99,8 @@ export function validateMt5Snapshot(value: unknown) {
       "triggerTarget",
       "triggerStart",
       "armedTarget",
+      "dual",
+      "armedLoss",
       "execution",
       "ack",
       "failed",
