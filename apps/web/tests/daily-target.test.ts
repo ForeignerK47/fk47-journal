@@ -21,12 +21,12 @@ it("converts the journal reset to broker time, including a short DST day", () =>
   );
   expect(dailyHeader({ ...c, target: 0 }, b, now)).toBe("0");
 });
-it("keeps execution in a separate disabled-by-default account-bound closer", () => {
-  const source = readFileSync("bridges/mt5/JournalLabTargetClose.mq5", "utf8");
+it("keeps execution in the account-bound sync EA", () => {
+  const source = readFileSync("bridges/mt5/JournalLabSync.mq5", "utf8");
   for (const part of [
-    "EnableAccountWideClose=false",
-    "ExpectedLogin==AccountInfoInteger",
-    "ExpectedServer==AccountInfoString",
+    "ConfirmedProfitTarget=0",
+    "key==TargetKey()",
+    "validUntil=0",
     "goal!=ConfirmedProfitTarget",
     "HistorySelect",
     "DEAL_COMMISSION",
@@ -39,7 +39,6 @@ it("keeps execution in a separate disabled-by-default account-bound closer", () 
     "TimeLocal()-seen>5",
   ])
     expect(source).toContain(part);
-  expect(source).not.toMatch(
-    /OrderSend|trade\.(Buy|Sell|PositionOpen|OrderOpen|PositionModify)|WebRequest/,
-  );
+  expect(source).toContain("trade.PositionModify(ticket");
+  expect(source).not.toMatch(/trade\.(Buy|Sell|PositionOpen|OrderOpen)/);
 });

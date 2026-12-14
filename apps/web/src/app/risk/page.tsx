@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { usePrivacy } from "@/components/privacy";
-import { position, clock, type Feed } from "@/lib/risk";
+import { position, clock, type Feed, type Position } from "@/lib/risk";
 import { convertRule, tradingStats, qualifyingDays } from "@/lib/account-rules";
 import { Cards } from "./cards";
 import { CardTitle } from "@/components/ui/card";
@@ -368,6 +368,37 @@ function Account({
   const hit =
     c.target > 0 &&
     (toProfit === 0 || (a.monitor?.day === today && a.monitor.reached === c.target));
+  const [selection, selectRows] = useState<Position[]>([]);
+  const [editingRows, showRows] = useState<Position[]>([]);
+  const [kind, choose] = useState("close");
+  const [busy, wait] = useState(false);
+  const [message, notice] = useState("");
+  const ready = !stale && age < 5 && s?.execution === 1 && !busy;
+  function manage(rows: Position[], mode: string) {
+    showRows(rows);
+    choose(mode);
+    notice("");
+  }
+  async function send(payload: Record<string, unknown>, summary: string) {
+    if (busy || !window.confirm(a.name + " · " + a.currency + "\n" + summary)) return;
+    wait(true);
+    notice("");
+    try {
+      const res = await fetch("/api/risk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-journal-action": "trade" },
+        body: JSON.stringify({ id: a.id, scope: "trade", ...payload }),
+      });
+      if (!res.ok) throw Error((await res.json()).error);
+      showRows([]);
+      selectRows([]);
+      refresh();
+    } catch (e) {
+      notice(e instanceof Error ? e.message : "Check MT5 before retrying.");
+    } finally {
+      wait(false);
+    }
+  }
   const armed = !stale && c.target > 0 && s?.armedTarget === c.target;
   const money = new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -474,6 +505,39 @@ function Account({
                 <Settings size={17} />
               </button>
             </div>
+            <div className="trade-tools">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={!!a.controls?.auto}
+                className={a.controls?.auto ? "primary" : ""}
+                disabled={busy || (!a.controls?.auto && (!ready || !c.target))}
+                onClick={() =>
+                  send(
+                    { kind: "auto", auto: !a.controls?.auto, target: c.target },
+                    a.controls?.auto
+                      ? "Turn off automatic closing on the next sync?"
+                      : "Automatically close ALL account positions at " +
+                          cash(c.target) +
+                          " net each day? This may trigger immediately.",
+                  )
+                }
+              >
+                Auto-close · {a.controls?.auto ? "On" : "Off"}
+              </button>
+              <small>
+                {armed
+                  ? "Auto-close armed"
+                  : a.controls?.auto
+                    ? "Awaiting MT5"
+                    : !ready
+                      ? "Connect unified EA and enable Algo Trading"
+                      : !c.target
+                        ? "Set a daily profit target"
+                        : ""}
+              </small>
+              {message && !editingRows.length && <small role="alert">{message}</small>}
+            </div>
             <div className="daily">
               <div>
                 <CardTitle>Live net P&L</CardTitle>
@@ -549,9 +613,6 @@ function Account({
                       {goal > 0 && left != null && (
                         <progress aria-label={label} max={goal} value={Math.max(0, goal - left)} />
                       )}
-                      {index === 0 && goal > 0 && (
-                        <small>{armed ? "Auto-close armed" : "Auto-close not confirmed"}</small>
-                      )}
                     </div>
                   ),
                 )}
@@ -576,6 +637,104 @@ function Account({
                 </small>
               )}
             </div>
+            {a.controls?.status && (
+              <div className="trade-tools" role="status">
+                {a.controls.status}
+              </div>
+            )}
+            {selection.length > 0 && (
+              <div className="trade-tools">
+                <button disabled={!ready} onClick={() => manage(selection, "close")}>
+                  Close selected ({selection.length})
+                </button>
+                <button
+                  disabled={!ready || selection.some((p) => p.symbol !== selection[0]?.symbol)}
+                  onClick={() => manage(selection, "levels")}
+                >
+                  Edit selected TP/SL
+                </button>
+                <button onClick={() => selectRows([])}>Clear</button>
+              </div>
+            )}
+            {editingRows.length > 0 && (
+              <form
+                className="trade-tools"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const fields = new FormData(e.currentTarget);
+                  const read = (name: string) =>
+                    fields.get(name) ? Number(fields.get(name)) : undefined;
+                  const sl = read("sl"),
+                    tp = read("tp"),
+                    amount = read("amount");
+                  const action =
+                    kind === "levels"
+                      ? "Set TP " + (tp ?? "unchanged") + " / SL " + (sl ?? "unchanged")
+                      : kind === "close"
+                        ? "Close in full"
+                        : "Close " + amount + (kind === "percent" ? "%" : " lots");
+                  void send(
+                    { kind, positions: editingRows, sl, tp, amount },
+                    action +
+                      "?\n" +
+                      editingRows
+                        .map(
+                          (p) =>
+                            p.symbol + " " + p.side + " #" + p.id + " · " + p.quantity + " lots",
+                        )
+                        .join("\n"),
+                  );
+                }}
+              >
+                <strong>
+                  {editingRows.length === 1
+                    ? editingRows[0]!.symbol +
+                      " #" +
+                      editingRows[0]!.id +
+                      " · " +
+                      editingRows[0]!.quantity +
+                      " lots"
+                    : editingRows.length + " selected"}
+                </strong>
+                <select aria-label="Action" value={kind} onChange={(e) => choose(e.target.value)}>
+                  <option value="close">Full close</option>
+                  {editingRows.length === 1 && (
+                    <>
+                      <option value="percent">Partial · %</option>
+                      <option value="lots">Partial · lots</option>
+                    </>
+                  )}
+                  {editingRows.every((p) => p.symbol === editingRows[0]?.symbol) && (
+                    <option value="levels">Edit TP / SL</option>
+                  )}
+                </select>
+                {kind === "levels" ? (
+                  <>
+                    <label>
+                      TP <input name="tp" type="number" min="0" step="any" />
+                    </label>
+                    <label>
+                      SL <input name="sl" type="number" min="0" step="any" />
+                    </label>
+                    <small>Absolute prices · blank keeps current · 0 removes</small>
+                  </>
+                ) : (
+                  kind !== "close" && (
+                    <label>
+                      {kind === "percent" ? "Percent" : "Lots"}{" "}
+                      <input key={kind} required type="number" min="0" step="any" name="amount" />
+                    </label>
+                  )
+                )}
+                <button className="primary" type="submit" disabled={!ready}>
+                  Review
+                </button>
+                <button type="button" onClick={() => showRows([])}>
+                  Cancel
+                </button>
+                {message && <small role="alert">{message}</small>}
+              </form>
+            )}
             {s?.positions.length ? (
               <div className="overflow-auto">
                 <table>
@@ -598,7 +757,30 @@ function Account({
                         p.quoteAge + age <= 60;
                       return (
                         <tr key={p.id}>
-                          <th scope="row">{p.symbol}</th>
+                          <th scope="row">
+                            <label>
+                              <input
+                                type="checkbox"
+                                checked={selection.some((v) => v.id === raw.id)}
+                                onChange={(e) =>
+                                  selectRows(
+                                    e.target.checked
+                                      ? [...selection, raw]
+                                      : selection.filter((v) => v.id !== raw.id),
+                                  )
+                                }
+                              />{" "}
+                              {p.symbol} · {raw.side} #{raw.id}
+                            </label>
+                            <div className="trade-tools inline-actions">
+                              <button disabled={!ready} onClick={() => manage([raw], "close")}>
+                                Close
+                              </button>
+                              <button disabled={!ready} onClick={() => manage([raw], "levels")}>
+                                TP/SL
+                              </button>
+                            </div>
+                          </th>
                           {[
                             p.quantity,
                             p.entry,

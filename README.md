@@ -55,9 +55,9 @@ This guide assumes you have never installed software from GitHub before. You do 
 
 ## 1. Overview
 
-**Optional trading feature.** The separate [MT5 profit closer](bridges/mt5/README.md#optional-account-wide-profit-closer) can close every open position on the account. It is disabled by default. Test on demo before use.
+**Optional trading feature.** The unified [MT5 EA](bridges/mt5/README.md#position-controls) can close every open position on the account. It is disabled by default. Test on demo before use.
 
-The Journal Lab is an independent fork of [LuxAlgo Trade Journal](https://github.com/LuxAlgo/trade-journal). It adds a Windows-oriented installation workflow and a native MQL5 Expert Advisor (EA) for read-only MT5 account synchronization while retaining the inherited journal features.
+The Journal Lab is an independent fork of [LuxAlgo Trade Journal](https://github.com/LuxAlgo/trade-journal). It adds a Windows-oriented installation workflow and a native MQL5 Expert Advisor (EA) for MT5 account synchronization and position management while retaining the inherited journal features.
 
 The journal runs on your own computer. Your browser is the interface, not the storage location. The default database is a local SQLite file. No paid journal subscription or hosted journal account is required. Optional external AI or market-data providers may have their own fees and privacy policies.
 
@@ -91,8 +91,7 @@ MT5 is the custom automatic synchronization integration of this fork. Other inhe
 
 ```text
 MetaTrader 5 desktop
-  ├── JournalLabSync.mq5 (read-only EA)
-  └── JournalLabTargetClose.mq5 (optional trading EA)
+  └── JournalLabSync.mq5 (sync and position management)
         └── HTTP POST + private connection token
               └── 127.0.0.1:3000/api/mt5-sync
                     └── Next.js journal server
@@ -292,7 +291,7 @@ Return to MT5. Open a chart by right-clicking a symbol in Market Watch and selec
 | SyncToken   | Your private token from the journal |
 | SyncSeconds | 1 (default)                         |
 
-In the EA dialog, allow algorithmic trading in the Common tab, then click OK. Check the Algo Trading button in the main MT5 toolbar and enable it if required. The EA is read-only but still runs as an Expert Advisor.
+In the EA dialog, allow algorithmic trading in the Common tab, then click OK. Check the Algo Trading button in the main MT5 toolbar and enable it if required. This EA can close positions and edit TP/SL.
 
 ### 7.7 Confirm synchronization
 
@@ -587,6 +586,6 @@ Additional resources:
 - [Upstream trademark policy](TRADEMARKS.md)
 - [Original LuxAlgo Trade Journal](https://github.com/LuxAlgo/trade-journal)
 
-**Optional trading feature.** The separate [MT5 profit closer](bridges/mt5/README.md#optional-account-wide-profit-closer) can close every open position on the account. It is disabled by default. Test on demo before use.
+**Optional trading feature.** The unified [MT5 EA](bridges/mt5/README.md#position-controls) can close every open position on the account. It is disabled by default. Test on demo before use.
 
 The Journal Lab is an independent fork, not affiliated with or endorsed by LuxAlgo or MetaQuotes. Original copyright and license notices are retained. The software is provided as-is. It is a recordkeeping and analysis tool, not investment advice or a guarantee of trading performance.

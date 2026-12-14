@@ -33,7 +33,7 @@ The three CMD scripts are unsigned. Windows may mark files downloaded from the i
 
 ## C. Connect MT5
 
-Follow [the EA instructions](../bridges/mt5/README.md). Create a dedicated account connection in Accounts, enter the actual login, broker server, currency and broker timezone, and copy the token privately. Install and compile the supplied EA in MetaEditor. Allow http://127.0.0.1:3000 in MT5 WebRequest settings and attach the EA to one chart. Enable algorithmic trading for the EA. It reads trade history; it does not submit orders. Verify balance, closed trades, fees and timestamps against MT5. Keep both programs running. Check funded-account rules before using any EA.
+Follow [the EA instructions](../bridges/mt5/README.md). Create a dedicated account connection in Accounts, enter the actual login, broker server, currency and broker timezone, and copy the token privately. Install and compile the supplied EA in MetaEditor. Allow http://127.0.0.1:3000 in MT5 WebRequest settings and attach the EA to one chart. Enable algorithmic trading for the EA. It reads trade history and can close positions or modify TP and SL. Disable Algo Trading for monitoring only. Verify balance, closed trades, fees and timestamps against MT5. Keep both programs running. Check funded-account rules before using any EA.
 
 ## D. Updates
 
@@ -75,4 +75,4 @@ Version 1.0.2 and later report backup health under Settings → About and retrie
 
 Stop the server, remove the EA from its chart if no longer needed, preserve database and external backups, then delete only the intended installation directory. Node.js can be uninstalled separately if no other applications need it.
 
-The optional [MT5 profit closer](../bridges/mt5/README.md#optional-account-wide-profit-closer) requires separate compilation and activation. It can close all positions on the account. Test on demo first.
+The optional [MT5 profit closer](../bridges/mt5/README.md#position-controls) is part of JournalLabSync 1.200 and requires activation under Today. It can close all positions on the account. Test on demo first.

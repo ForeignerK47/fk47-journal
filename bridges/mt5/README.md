@@ -1,8 +1,8 @@
 # The Journal Lab — MT5 Expert Advisor setup
 
-Version 1.101 reports commissions separately from total costs. To upgrade, replace the EA source, compile with F7 and reload one instance with the existing token. The first full history sync adds commissions to matching deals. Use SyncSeconds = 1 for the default heartbeat. Existing installations may retain older inputs. See the [risk guide](../../docs/risk-management.md).
+Version 1.200 reports commissions separately from total costs. To upgrade, replace the EA source, compile with F7 and reload one instance with the existing token. The first full history sync adds commissions to matching deals. Use SyncSeconds = 1 for the default heartbeat. Existing installations may retain older inputs. See the [risk guide](../../docs/risk-management.md).
 
-Do not use on a funded account until CI passes, the EA compiles, demo reconciliation succeeds and your prop firm permits passive EAs.
+Do not use on a funded account until CI passes, the EA compiles, demo reconciliation succeeds and your prop firm permits automated trading.
 
 ## Install
 
@@ -15,7 +15,7 @@ Follow the [main installation guide](../../README.md#5-installation-from-scratch
 3. In MT5 select File > Open Data Folder. Copy JournalLabSync.mq5 from this directory into MQL5/Experts.
 4. Open MetaEditor (F4), open the EA and compile (F7). Require zero errors.
 5. In MT5 Tools > Options > Expert Advisors, allow WebRequest for http://127.0.0.1:3000.
-6. Attach the EA to one chart, enter the token and allow algorithmic trading if required by the terminal. The EA contains no order placement functions. Do not enable DLL imports.
+6. Attach the EA to one chart, enter the token and allow algorithmic trading if required by the terminal. With Algo Trading enabled the journal can close positions and modify protective levels. Do not enable DLL imports.
 7. Check Experts logs and the journal Accounts page. Compare execution count, timestamps, net P&L, fees and open positions against MT5. Test restart, partial exit, reversal, hedge and SL/TP updates.
 8. Repeat with a separate running terminal and unique token for each account. Disconnect or rotate tokens in the journal as needed.
 
@@ -31,15 +31,11 @@ Incremental updates with hourly full reconciliation; 20,000-deal full-history li
 
 The launcher enables a SQLite online backup at startup and refreshes journal-latest.db hourly and preserves the first successful snapshot of each UTC day. The Windows launcher defaults to %USERPROFILE%/Downloads/TradingJournalBackups, with a separate subfolder for each installation path. Backups are retained indefinitely; keep them private and periodically copy them to another disk. Close the server before double-clicking Update-Journal.cmd, or use Settings → About on a versioned stable installation (sidebar in v1.0.0). The updater checks stable releases, verifies SHA-256 and package version, builds separately, creates an independent pre-update backup and migrates using a WAL-aware SQLite snapshot. The Windows v1.0.0 → v1.0.1 upgrade was locally verified; future versions still require acceptance testing. The old installation remains intact. Use only one installation at a time; later trades in the new copy will not appear in the old copy. Custom data directories require manual migration. EA updates still require manual copy and compilation.
 
-## Optional account-wide profit closer
+## Position controls
 
-**JournalLabTargetClose can close every open position on the selected account, including manual positions and those managed by other EAs.** It is disabled by default. JournalLabSync alone never trades. Verify your firm's rules and test on demo first. This distribution includes source only. MetaEditor compilation and real broker execution have not been verified here.
+Remove **both** old EAs before attaching the new JournalLabSync once. The updated journal and EA are required together. Use the existing token. The EA reports the current login, server and currency to the journal for verification against the saved connection. Secure access to the journal before allowing trading. Anyone with dashboard access can request position changes. Use a demo account first.
 
-1. Verify the account's server time, reset and history. Under **Risk management → Today → gear**, save the daily profit target. For a $100 net goal enter 100, even if commissions are $20.
-2. Copy both MQ5 files to **MQL5 → Experts**. Compile each with **F7** in MetaEditor and require zero errors. Run one JournalLabSync 1.101 instance with the existing token and `SyncSeconds = 1`. Confirm that history and live P&L match MT5.
-3. Attach one JournalLabTargetClose 1.000 instance to a **second chart in the same terminal**. Set `ExpectedLogin`, `ExpectedServer` and `ExpectedCurrency` to the exact broker values. Set `ConfirmedProfitTarget` to the matching cash amount even for a percentage target. Review `MaxDeviationPoints` (default 10 points). Remove the closer before changing settings or accounts.
-4. When ready, set `EnableAccountWideClose = true` and allow Algo Trading for this EA and terminal. This can start closing immediately if the target is already met. Check **Auto-close armed** on Today and monitor the Experts log. To stop, remove the closer from its chart. Closing the browser does not disarm it. Already submitted requests can still execute.
-
-The closer checks on chart ticks and a 100 ms timer while connected with trading permission and a matching session refreshed within five seconds. It uses today's buy/sell deal profits, signed commissions, fees and swaps plus full account floating profit, including overnight positions. Separate balance operations are excluded. A $120 gross result minus $20 paid reaches $100 net. Future costs are unknown.
-
-At the first qualifying reading it sends close requests by ticket, retrying remaining positions about once per second while checks pass. Check MT5 until flat. Disconnects, stale sync, closed markets, rejected orders, latency, slippage and exit charges can delay execution or reduce realized profit. A pending close can resume after reconnection during the same session. A hit stays recorded even if realized profit drops. The closer leaves pending orders intact and does not prevent new trades after completion. The loss limit is informational.
+- In Risk management → Today, save the net profit target with the gear. Auto-close defaults off. Turning it on persists across sessions and uses subsequent saved targets, including target reductions. A qualifying reading can immediately close **every position on this account**, including positions from other EAs. Wait for armed status. Switching off applies after sync. Disable Algo Trading in MT5 to stop new requests directly. Submitted orders can still execute.
+- Today includes buy/sell results, commission, fees and swaps plus full floating profit. A net 100 goal with 20 paid and no other results requires 120 gross. Separate balance operations are excluded. The EA checks ticks and a 100 ms timer between sync calls. Network delays, fills, fees and rejection can affect the outcome. Automatic closes retry remaining positions while armed. Pending orders stay in place and new trades are possible after completion.
+- Use Close for full size or choose a percentage or lot amount that meets the broker volume step. TP/SL takes absolute prices. Blank leaves a level unchanged and zero removes it. Select up to 30 rows for full closes or select one symbol for bulk TP/SL. Review all tickets before confirming.
+- Manual requests expire after five seconds if undelivered. Each batch is sent once and may succeed only in part. Check positions and the Experts log before retrying. Avoid concurrent changes, particularly on netting accounts where a partial reduction uses an opposite deal. Disable Algo Trading for monitoring only.

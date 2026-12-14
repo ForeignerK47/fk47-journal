@@ -48,11 +48,14 @@ it("stores scoped readings and changes, enforces request origin, filters account
           snapshot: {
             balance: 10000,
             equity: 10000 + sl,
+            execution: 1,
             positions: [
               {
                 id: "1",
                 symbol: "TEST",
                 quantity: 1,
+                step: 0.01,
+                minLot: 0.01,
                 entry: 100,
                 sl,
                 tp: 105,
@@ -80,6 +83,44 @@ it("stores scoped readings and changes, enforces request origin, filters account
   expect(body[0].config.daily).toBe(300);
   expect(body[0].samples.at(-1).equity).toBe(10100);
   expect(JSON.stringify(body)).not.toContain(token);
+  const post = (data: object) =>
+    POST(
+      new Request(url, {
+        method: "POST",
+        headers: {
+          origin,
+          "content-type": "application/json",
+          "sec-fetch-site": "same-origin",
+          "x-journal-action": "trade",
+        },
+        body: JSON.stringify({ scope: "trade", id: accountId, ...data }),
+      }),
+    );
+  const positions = body[0].s.positions;
+  const { dispatch, encode } = await import("../src/server/controls");
+  const { mt5Bindings } = await import("../src/server/mt5-connections");
+  const b = mt5Bindings()[0]!;
+  expect((await post({ positions, kind: "percent", amount: 33.33 })).status).toBe(400);
+  expect((await post({ positions, kind: "percent", amount: 25 })).status).toBe(200);
+  expect((await post({ positions, kind: "close" })).status).toBe(400);
+  const cmd = dispatch(b, body[0].s);
+  expect(cmd.auto).toBe(false);
+  expect(cmd.command).toContain(",percent,0.25,-1,-1");
+  expect(dispatch(b, body[0].s).command).toBe("0");
+  dispatch(b, { ...body[0].s, ack: Number(cmd.command.split("|")[0]), failed: 0 });
+  const pair = [...positions, { ...positions[0], id: "2" }];
+  expect(encode({ positions: pair, kind: "levels", tp: 110 }, pair)).toContain(",levels,0,-1,110;");
+  expect(encode({ positions: pair, kind: "close" }, pair).split(";")).toHaveLength(2);
+  expect(encode({ positions, kind: "lots", amount: 0.5 }, positions)).toContain(",lots,0.5");
+  expect(() => encode({ positions, kind: "close" }, [])).toThrow();
+  const mixed = [...positions, { ...positions[0], id: "2", symbol: "OTHER" }];
+  expect(() => encode({ positions: mixed, kind: "levels", sl: 1 }, mixed)).toThrow();
+  expect((await post({ kind: "auto", auto: true, target: 99 })).status).toBe(400);
+  await write(origin, { ...defaults, target: 100 });
+  expect((await post({ kind: "auto", auto: true, target: 100 })).status).toBe(200);
+  expect(dispatch(b, body[0].s).auto).toBe(true);
+  await post({ kind: "auto", auto: false });
+  expect(dispatch(b, body[0].s).auto).toBe(false);
   const today = new Date().toISOString().slice(0, 10);
   expect(
     (
@@ -159,9 +200,10 @@ it("stores scoped readings and changes, enforces request origin, filters account
   db.delete(accounts).run();
   expect(db.$client.prepare("select * from risk_log").all()).toHaveLength(0);
 });
-it("EA exports the extended snapshot without order operations", () => {
+it("EA exports the extended snapshot and only targets existing positions", () => {
   const source = readFileSync("bridges/mt5/JournalLabSync.mq5", "utf8");
-  expect(source).not.toMatch(/OrderSend|CTrade|PositionClose|PositionModify/);
+  expect(source).toContain("req.position=ticket");
+  expect(source).not.toMatch(/trade\.(Buy|Sell|PositionOpen)\(/);
   for (const field of [
     "price",
     "quoteAge",

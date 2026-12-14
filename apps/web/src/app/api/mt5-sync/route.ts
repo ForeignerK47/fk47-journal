@@ -1,3 +1,4 @@
+import { dispatch } from "@/server/controls";
 import { dailyHeader } from "@/server/daily-target";
 import { recordRisk } from "@/server/risk-log";
 import { foreignExecution } from "@/db/bootstrap";
@@ -24,8 +25,12 @@ export const POST = handler(
         .prepare("select config from risk_state where account=?")
         .get(accountId) as { config: string | null } | undefined;
       const config = row?.config ? JSON.parse(row.config) : null;
+      const d = dispatch(binding, body.snapshot);
       return ok(result, {
-        headers: { "X-Journal-Session": config ? dailyHeader(config, binding, Date.now()) : "0" },
+        headers: {
+          "X-Journal-Command": d.command,
+          "X-Journal-Session": d.auto && config ? dailyHeader(config, binding, Date.now()) : "0",
+        },
       });
     };
     const account = db.select().from(accounts).where(eq(accounts.id, accountId)).get();
@@ -50,7 +55,7 @@ export const POST = handler(
     }
     raw += decoder.decode();
     requireValue(raw.length <= 8_000_000, "History exceeds size limit.");
-    let body;
+    let body: any;
     try {
       body = JSON.parse(raw);
     } catch {

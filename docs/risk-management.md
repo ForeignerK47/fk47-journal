@@ -1,6 +1,6 @@
 # Risk management
 
-Choose a connected MT5 account in **Risk management**. Keep the journal and terminal running. The [read-only EA](../bridges/mt5/README.md) version 1.101 supplies current prices, floating P&L and projected trade results. Older versions can leave fields blank.
+Choose a connected MT5 account in **Risk management**. Keep the journal and terminal running. The [unified EA](../bridges/mt5/README.md) version 1.200 supplies current prices, floating P&L and projected trade results. Older versions can leave fields blank.
 
 ## Account totals and positions
 
@@ -10,7 +10,7 @@ Each position shows its symbol, lots, entry and current prices, TP, SL, projecte
 
 ### Commissions paid
 
-Compile JournalLabSync 1.101 and reload it with your existing connection token. The first full sync fills in the breakdown on matching historical deals. Today adds commission charges on buy and sell executions within the trading day, including entries still open. Each open position shows all recorded commission charges for its MT5 position identifier, including partial exits and earlier days. These totals can differ.
+Compile JournalLabSync 1.200 and reload it with your existing connection token. The first full sync fills in the breakdown on matching historical deals. Today adds commission charges on buy and sell executions within the trading day, including entries still open. Each open position shows all recorded commission charges for its MT5 position identifier, including partial exits and earlier days. These totals can differ.
 
 Only charges from `DEAL_COMMISSION` count. Swaps, other fees, rebates and standalone account adjustments are excluded. The display does not subtract commissions again from net P&L. A dash indicates missing deal data. Verify against the broker history.
 
@@ -24,7 +24,7 @@ Both remaining amounts use live net P&L. Today adds this session's buy and sell 
 
 At the profit target a checkmark replaces the progress bar. Verify any remaining positions in MT5. Once flat, Today shows “Come back tomorrow” until reset. The checkmark records reaching the target even if exit costs reduce the final result.
 
-Only the separately enabled [account-wide closer](../bridges/mt5/README.md#optional-account-wide-profit-closer) can submit close requests. It closes all open positions regardless of origin. Execution time and final proceeds are not guaranteed. The loss limit remains informational.
+The [unified EA](../bridges/mt5/README.md#position-controls) can submit close requests. It closes all open positions regardless of origin. Execution time and final proceeds are not guaranteed. The loss limit remains informational.
 
 ## Edit account rules
 
@@ -38,4 +38,4 @@ Select **Edit rules**. Starting balance is shared with Accounts. Choose an amoun
 - **Consistency rule** shows the best day's net closed profit divided by total net closed profit beside Overall P&L. The percentage is undefined until total profit is positive. The additional profit estimate divides the best day by the cap as a fraction and subtracts total net profit. It assumes the best day stays unchanged. A larger best day increases the required profit. With no positive day yet, there is no fixed estimate.
 - **Minimum trading days** counts each distinct trading day once. Trade placement counts the opening day of a recorded trade, including one still open. Net gain counts days whose total net closed profit reaches the required percentage of starting balance. For example, 0.5% of 25,000 requires 125. Closes are grouped by the account's reset time.
 
-Save rules separately for each account. Calculations depend on synchronized history. Check your firm's rules and broker records before relying on the figures. The journal cannot enforce limits or submit orders.
+Save rules separately for each account. Calculations depend on synchronized history. Check your firm's rules and broker records before relying on the figures. The unified EA can submit close and level modification requests.

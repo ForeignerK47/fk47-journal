@@ -1,6 +1,16 @@
 #property strict
-#property version "1.101"
-#property description "The Journal Lab - read-only MT5 synchronization"
+#property version "1.200"
+#property description "The Journal Lab - MT5 synchronization and position management"
+#include <Trade/Trade.mqh>
+CTrade trade;
+string key="";
+long ack=0,failedCount=0;
+ulong validUntil=0;
+double ConfirmedProfitTarget=0;
+bool pending=false;
+ulong retryAt=0;
+datetime triggeredDay=0;
+input ulong MaxDeviationPoints=10;
 input string JournalUrl="http://127.0.0.1:3000/api/mt5-sync";
 input string SyncToken="";
 input int SyncSeconds=1;
@@ -25,14 +35,16 @@ int OnInit()
 {
  if(StringLen(SyncToken)<32 || SyncSeconds<1 || JournalUrl!="http://127.0.0.1:3000/api/mt5-sync")
  {Print("Configure local journal URL and token.");return INIT_PARAMETERS_INCORRECT;}
- if(!EventSetMillisecondTimer(250))return INIT_FAILED;
+ trade.SetDeviationInPoints(MaxDeviationPoints);
+ if(!EventSetMillisecondTimer(100))return INIT_FAILED;
  return INIT_SUCCEEDED;
 }
 void OnDeinit(const int reason){EventKillTimer();}
 void OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &request,const MqlTradeResult &result){dirty=true;}
-// The sync EA only publishes session settings to this terminal. It never trades.
+
 string TargetKey(){return "JL."+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"."+AccountInfoString(ACCOUNT_SERVER)+".";}
-void ShareSession(string headers,string key){
+void ShareSession(string headers){
+ ConfirmedProfitTarget=0;validUntil=0;
  if(StringLen(key)>50 || key!=TargetKey())return;
  string lines[];
  int count=StringSplit(headers,'\n',lines);
@@ -47,11 +59,13 @@ void ShareSession(string headers,string key){
   if(!GlobalVariableSet(key+"until",StringToDouble(fields[1])))return;
   if(!GlobalVariableSet(key+"goal",StringToDouble(fields[2])))return;
   if(!GlobalVariableSet(key+"day",StringToDouble(fields[3])))return;
+  ConfirmedProfitTarget=StringToDouble(fields[2]);
+  validUntil=GetTickCount64()+5000;
   GlobalVariableSet(key+"seen",(double)TimeLocal());
   return;
  }
 }
-void OnTimer()
+void Sync()
 {
  static datetime last=0;
  static ulong nextSend=0,retry=0;
@@ -70,7 +84,7 @@ void OnTimer()
  bool delta=!full && dirty;
  long nextWatermark=watermark;
  if((full || delta) && !HistorySelect(full ? 0 : (datetime)(watermark/1000),TimeTradeServer()+86400)){Print("HistorySelect failed");return;}
- string key=TargetKey();
+ key=TargetKey();
  string login=IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN));
  string body="{\"login\":"+Q(login)+",\"server\":"+Q(AccountInfoString(ACCOUNT_SERVER))+",\"currency\":"+Q(AccountInfoString(ACCOUNT_CURRENCY))+",\"deals\":[";
  if(delta) StringReplace(body,"\"deals\":[","\"mode\":\"incremental\",\"deals\":[");
@@ -112,6 +126,7 @@ void OnTimer()
  double armedAt=GlobalVariableGet(key+"armedAt");
  double recent=(double)TimeLocal()-armedAt;
  body+="],\"snapshot\":{\"balance\":"+Num(AccountInfoDouble(ACCOUNT_BALANCE))+",\"equity\":"+Num(AccountInfoDouble(ACCOUNT_EQUITY))
+ +",\"execution\":"+IntegerToString(Allowed()?1:0)+",\"ack\":"+IntegerToString(ack)+",\"failed\":"+IntegerToString(failedCount)
  +",\"triggerStart\":"+Num(GlobalVariableGet(key+"hitDay"))+
  ",\"triggerTarget\":"+Num(GlobalVariableGet(key+"hitGoal"))+
  ",\"armedTarget\":"+Num(recent>=0 && recent<=3 ? GlobalVariableGet(key+"armed") : 0)+
@@ -167,6 +182,137 @@ void OnTimer()
  ArrayResize(data,n-1);
  ResetLastError();
  int status=WebRequest("POST",JournalUrl,"Content-Type: application/json\r\nAuthorization: Bearer "+SyncToken+"\r\n",5000,data,response,headers);
- if(status==200){ShareSession(headers,key);if(full || delta){dirty=false;watermark=nextWatermark;}if(full){forceFull=false;last=TimeLocal();}if(failed || full || count>0)Print("Journal sync OK: ",count," deals");failed=false;}
- else {retry=GetTickCount64()+5000;dirty=true;forceFull=true;if(!failed || TimeLocal()-lastError>=60){Print("Journal sync failed: HTTP ",status," MT5 error ",GetLastError());lastError=TimeLocal();}failed=true;}
+ if(status==200){if(key!=TargetKey() || GetTickCount64()-nowMs>4000){validUntil=0;return;} string lower=headers;StringToLower(lower);if(StringFind(lower,"x-journal-command:")>=0)ShareSession(headers);else validUntil=0;if(full || delta){dirty=false;watermark=nextWatermark;}if(full){forceFull=false;last=TimeLocal();}if(failed || full || count>0)Print("Journal sync OK: ",count," deals");failed=false;Commands(headers);}
+ else {validUntil=0;retry=GetTickCount64()+5000;dirty=true;forceFull=true;if(!failed || TimeLocal()-lastError>=60){Print("Journal sync failed: HTTP ",status," MT5 error ",GetLastError());lastError=TimeLocal();}failed=true;}
 }
+
+bool Allowed(){
+ return TerminalInfoInteger(TERMINAL_CONNECTED)&&TerminalInfoInteger(TERMINAL_TRADE_ALLOWED)&&MQLInfoInteger(MQL_TRADE_ALLOWED)&&AccountInfoInteger(ACCOUNT_TRADE_ALLOWED)&&AccountInfoInteger(ACCOUNT_TRADE_EXPERT);
+}
+bool Matches(){return Allowed() && key==TargetKey() && ConfirmedProfitTarget>0 && GetTickCount64()<validUntil;}
+bool ExecuteOne(string row){
+ string f[];
+ if(StringSplit(row,',',f)!=10 || key!=TargetKey() || !Allowed())return false;
+ for(int i=PositionsTotal()-1;i>=0;i--){
+  ulong ticket=PositionGetTicket(i);
+  if(!ticket || IntegerToString(PositionGetInteger(POSITION_IDENTIFIER))!=f[0])continue;
+  string sym=PositionGetString(POSITION_SYMBOL);
+  bool buy=PositionGetInteger(POSITION_TYPE)==POSITION_TYPE_BUY;
+  double vol=PositionGetDouble(POSITION_VOLUME),sl=PositionGetDouble(POSITION_SL),tp=PositionGetDouble(POSITION_TP);
+  if((buy?"buy":"sell")!=f[1] || MathAbs(vol-StringToDouble(f[2]))>1e-9 ||
+     MathAbs(PositionGetDouble(POSITION_PRICE_OPEN)-StringToDouble(f[3]))>1e-9 ||
+     MathAbs(sl-StringToDouble(f[4]))>1e-9 || MathAbs(tp-StringToDouble(f[5]))>1e-9)return false;
+  bool ok=false;
+  if(f[6]=="levels"){
+   double stop=StringToDouble(f[8]),target=StringToDouble(f[9]);
+   ok=trade.PositionModify(ticket,stop<0?sl:stop,target<0?tp:target);
+  }else{
+   if(!trade.SetTypeFillingBySymbol(sym))return false;
+   if(f[6]=="close")ok=trade.PositionClose(ticket,MaxDeviationPoints);
+   else if(f[6]=="lots" || f[6]=="percent"){
+    double lots=StringToDouble(f[7]);
+    if(lots<=0 || lots>=vol)return false;
+    if(AccountInfoInteger(ACCOUNT_MARGIN_MODE)==ACCOUNT_MARGIN_MODE_RETAIL_HEDGING)
+     ok=trade.PositionClosePartial(ticket,lots,MaxDeviationPoints);
+    else{
+     MqlTradeRequest req={}; MqlTradeResult result={};
+     req.action=TRADE_ACTION_DEAL;req.position=ticket;req.symbol=sym;req.volume=lots;
+     req.type=buy?ORDER_TYPE_SELL:ORDER_TYPE_BUY;
+     req.price=SymbolInfoDouble(sym,buy?SYMBOL_BID:SYMBOL_ASK);
+     req.deviation=MaxDeviationPoints;
+     long flags=SymbolInfoInteger(sym,SYMBOL_FILLING_MODE);
+     req.type_filling=(flags&SYMBOL_FILLING_FOK)!=0?ORDER_FILLING_FOK:ORDER_FILLING_IOC;
+     if(!PositionSelectByTicket(ticket)||PositionGetDouble(POSITION_VOLUME)!=vol)return false;
+     bool sent=OrderSend(req,result);
+     Print("Partial close ",ticket," ",result.retcode," ",result.comment);
+     return sent&&result.retcode==TRADE_RETCODE_DONE;
+    }
+   }
+  }
+  Print("Position ",ticket," ",trade.ResultRetcodeDescription());
+  return ok && trade.ResultRetcode()==TRADE_RETCODE_DONE;
+ }
+ return false;
+}
+void Commands(string headers){
+ string lines[];
+ int n=StringSplit(headers,'\n',lines);
+ for(int i=0;i<n;i++){
+  string line=lines[i];StringToLower(line);
+  if(StringFind(line,"x-journal-command:")!=0)continue;
+  string parts[],rows[];
+  if(StringSplit(StringSubstr(line,StringLen("x-journal-command:")),'|',parts)!=2)return;
+  long seq=StringToInteger(parts[0]);
+  if(seq<=0||seq==ack)return;
+  ack=seq;failedCount=0;
+  int count=StringSplit(parts[1],';',rows);
+  for(int j=0;j<count;j++)if(!ExecuteOne(rows[j])){failedCount++;Print("Position action failed or position changed: ",rows[j]);}
+  dirty=true;return;
+ }
+}
+// Re-read broker deals before testing the target, independent of journal refreshes.
+bool CurrentNet(datetime start,datetime now,double &net){
+ if(!HistorySelect(start,now+1))return false;
+ double total=0;
+ int n=HistoryDealsTotal();
+ for(int i=0;i<n;i++){
+  ulong id=HistoryDealGetTicket(i);
+  long kind=0;
+  if(id==0 || !HistoryDealGetInteger(id,DEAL_TYPE,kind))return false;
+  if(kind!=DEAL_TYPE_BUY && kind!=DEAL_TYPE_SELL)continue;
+  double profit,commission,swap,fee;
+  if(!HistoryDealGetDouble(id,DEAL_PROFIT,profit) || !HistoryDealGetDouble(id,DEAL_COMMISSION,commission)
+    || !HistoryDealGetDouble(id,DEAL_SWAP,swap) || !HistoryDealGetDouble(id,DEAL_FEE,fee))return false;
+  total+=profit+commission+swap+fee;
+ }
+ net=total+AccountInfoDouble(ACCOUNT_PROFIT);
+ return MathIsValidNumber(net);
+}
+void CheckTarget(){
+ if(!Matches() || !TerminalInfoInteger(TERMINAL_CONNECTED) || !TerminalInfoInteger(TERMINAL_TRADE_ALLOWED)
+ || !MQLInfoInteger(MQL_TRADE_ALLOWED) || !AccountInfoInteger(ACCOUNT_TRADE_ALLOWED) || !AccountInfoInteger(ACCOUNT_TRADE_EXPERT))return;
+ datetime now=TimeTradeServer();
+ double seen=GlobalVariableGet(key+"seen");
+ datetime start=(datetime)GlobalVariableGet(key+"from"),until=(datetime)GlobalVariableGet(key+"until");
+ datetime day=(datetime)GlobalVariableGet(key+"day");
+ double goal=GlobalVariableGet(key+"goal");
+ if(seen<=0 || TimeLocal()<seen || TimeLocal()-seen>5 || seen!=GlobalVariableGet(key+"seen")
+ || start<=0 || now<start || now>=until || day<=0 || goal!=ConfirmedProfitTarget)return;
+ if(triggeredDay!=day || GlobalVariableGet(key+"hitGoal")!=goal){
+  triggeredDay=day;
+  pending=GlobalVariableGet(key+"pendingDay")==day && GlobalVariableGet(key+"hitGoal")==goal;
+ }
+ GlobalVariableSet(key+"armed",goal);
+ GlobalVariableSet(key+"armedAt",(double)TimeLocal());
+ if(!pending){
+  if(GlobalVariableGet(key+"hitDay")==day && GlobalVariableGet(key+"hitGoal")==goal)return;
+  double net=0;
+  if(!CurrentNet(start,now,net) || net+1e-8<goal)return;
+  pending=true;
+  GlobalVariableSet(key+"hitGoal",goal);
+  GlobalVariableSet(key+"pendingDay",(double)day);
+  GlobalVariableSet(key+"hitDay",(double)day);
+  GlobalVariablesFlush();
+  Print("Daily net target reached. Closing all open positions for this account.");
+ }
+ if(GetTickCount64()<retryAt)return;
+ retryAt=GetTickCount64()+1000;
+ // Close by ticket on both hedging and netting accounts. Recheck remaining volume after each pass.
+ for(int i=PositionsTotal()-1;i>=0;i--){
+  if(!Matches())return;
+  ulong ticket=PositionGetTicket(i);
+  if(ticket==0 || !PositionSelectByTicket(ticket))continue;
+  string symbol=PositionGetString(POSITION_SYMBOL);
+  if(!trade.SetTypeFillingBySymbol(symbol) || !trade.PositionClose(ticket,MaxDeviationPoints)
+    || trade.ResultRetcode()!=TRADE_RETCODE_DONE)
+    Print("Check remaining position ",ticket,". ",trade.ResultRetcodeDescription());
+ }
+ if(PositionsTotal()==0 && Matches() && TerminalInfoInteger(TERMINAL_CONNECTED)){
+  pending=false;
+  GlobalVariableSet(key+"pendingDay",0);
+  GlobalVariablesFlush();
+  Print("Daily target reached. No open positions remain.");
+ }
+}
+void OnTick(){CheckTarget();}
+void OnTimer(){CheckTarget();Sync();CheckTarget();}
