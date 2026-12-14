@@ -24,12 +24,12 @@ it("stores scoped readings and changes, enforces request origin, filters account
     .values({ id: accountId, kind: "import", name: "Demo", createdAt: new Date().toISOString() })
     .run();
   const token = saveMt5Binding({ accountId, ...identity, offset: 0 });
-  const write = (origin: string, config: typeof defaults) =>
+  const write = (origin: string, config: typeof defaults, initial?: number) =>
     POST(
       new Request(url, {
         method: "POST",
         headers: { origin, "content-type": "application/json" },
-        body: JSON.stringify({ id: accountId, config }),
+        body: JSON.stringify({ id: accountId, config, initial }),
       }),
     );
   expect((await write("https://example.org", defaults)).status).toBe(400);
@@ -104,6 +104,52 @@ it("stores scoped readings and changes, enforces request origin, filters account
   expect(
     (await GET(new Request(url + "?live=1", { headers: { "x-risk-reading": stamp } }))).status,
   ).toBe(204);
+  const updated = { ...defaults, days: 5, dayGainPercent: 0.5, best: 40, percentView: true };
+  expect((await write(origin, { ...updated, days: 1.5 }, 100)).status).toBe(400);
+  expect((await write(origin, { ...updated, best: 101 }, 100)).status).toBe(400);
+  expect((await write(origin, updated, -1)).status).toBe(400);
+  expect((await write(origin, updated, 25000)).status).toBe(200);
+  const [compact] = await (await GET(new Request(url + "?compact=1"))).json();
+  expect(compact.initial).toBe(25000);
+  expect(compact.config).toEqual(updated);
+  expect(compact.samples).toHaveLength(1);
+  expect(compact.events).toEqual([]);
+  const lock = {
+    ...updated,
+    total: 2000,
+    trail: "Locked",
+    lockFloor: 25000,
+    lockTrigger: 1000,
+    verified: true,
+    dailyTrail: "Equity",
+  };
+  expect((await write(origin, { ...lock, lockFloor: 27000 }, 25000)).status).toBe(400);
+  expect((await write(origin, { ...lock, dailyTrail: "Locked" }, 25000)).status).toBe(400);
+  expect((await write(origin, lock, 25000)).status).toBe(200);
+  for (const balance of [26000, 24950])
+    recordRisk(accountId, { ...body[0].s, balance, equity: balance }, false);
+  const [after] = await (await GET(new Request(url))).json();
+  expect(after.monitor.highBalance).toBe(26000);
+  expect(after.monitor.breaches.at(-1)).toMatchObject({ kind: "Overall", floor: 25000 });
+  const scoped = (data: object) =>
+    POST(
+      new Request(url, {
+        method: "POST",
+        headers: { origin, "content-type": "application/json" },
+        body: JSON.stringify({ id: accountId, ...data }),
+      }),
+    );
+  expect((await scoped({ scope: "daily", target: -1, milestoneLoss: 100 })).status).toBe(400);
+  expect(
+    (await scoped({ scope: "daily", target: 300, milestoneLoss: 100, initial: 1 })).status,
+  ).toBe(200);
+  const read = async () => (await (await GET(new Request(url))).json())[0];
+  expect(await read()).toMatchObject({
+    initial: 25000,
+    config: { ...lock, target: 300, milestoneLoss: 100 },
+  });
+  expect((await scoped({ scope: "rules", config: { ...lock, best: 33 } })).status).toBe(200);
+  expect((await read()).config).toMatchObject({ target: 300, milestoneLoss: 100, best: 33 });
   db.delete(accounts).run();
   expect(db.$client.prepare("select * from risk_log").all()).toHaveLength(0);
 });

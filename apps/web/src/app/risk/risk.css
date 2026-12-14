@@ -1,120 +1,241 @@
 .risk {
-  padding: 1.4rem;
-  max-width: 1720px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  max-width: 1536px;
   margin: auto;
+  padding: clamp(14px, 2.4vw, 38px);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
-}
-.risk section,
-.risk article {
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 1.1rem;
-  background: var(--card);
-  min-width: 0;
-  box-shadow: 0 2px 4px #00000006;
-}
-.risk .tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr));
-  gap: 12px;
-}
-.risk .stack {
-  display: grid;
-  gap: 16px;
-  grid-template-columns: minmax(0, 1fr);
 }
 .risk .bar {
   display: flex;
   align-items: center;
+  gap: 10px;
   flex-wrap: wrap;
-  gap: 8px;
 }
-.risk h2 {
-  font-size: 17px;
-  font-weight: 600;
-  margin-bottom: 12px;
+.risk section .bar {
+  padding: 18px 22px;
 }
-.risk h1 {
-  font-size: 29px;
+.risk :is(h1, h2) {
   font-weight: 600;
   margin-right: auto;
+  letter-spacing: -0.025em;
 }
-.risk small,
-.risk label,
-.risk th {
-  color: var(--muted-foreground);
+.risk h1 {
+  font-size: 26px;
+}
+.risk h2 {
+  font-size: 18px;
+}
+.risk :where(.summary, dl, .inputs) {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.risk .summary {
+  padding: 22px 0;
+}
+.risk .summary > div {
+  padding: 0 24px;
+}
+.risk .summary > div + div {
+  border-left: 1px solid var(--border);
+}
+.risk :is(.summary, dt, small, label, thead, p, .detail) {
   font-size: 13px;
-  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.risk :is(strong, dd:not(.detail), tbody th) {
+  color: var(--foreground);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .risk strong {
   display: block;
-  font-size: 21px;
-  font-weight: 600;
-  margin: 5px 0;
-  overflow-wrap: anywhere;
+  font-size: clamp(19px, 1.85vw, 30px);
+  letter-spacing: -0.035em;
+  margin-top: 4px;
 }
-.risk button,
-.risk input,
-.risk select,
-.risk textarea {
-  border: 1px solid var(--border);
-  background: var(--background);
-  color: var(--foreground);
-  padding: 8px 11px;
-  border-radius: 8px;
+.risk .positive {
+  color: var(--profit);
 }
-.risk label > *:not([type="checkbox"]) {
-  display: block;
-  margin-top: 5px;
+.risk .negative {
+  color: var(--loss);
+}
+.risk table {
   width: 100%;
+  text-align: right;
+  white-space: nowrap;
 }
-.risk button:hover,
-.risk button[aria-pressed="true"] {
+.risk :is(th, td) {
+  border-top: 1px solid var(--border);
+  padding: 14px 10px;
+}
+.risk tr > :first-child {
+  text-align: left;
+  padding-left: 22px;
+}
+.risk tr > :last-child {
+  padding-right: 22px;
+}
+.risk thead th {
+  font-weight: 500;
+  background: var(--background);
+}
+.risk p {
+  padding: 16px 22px 32px;
+  text-align: center;
+}
+.risk dl {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.risk dl > div {
+  border-top: 1px solid var(--border);
+  padding: 18px 22px;
+}
+.risk dd {
+  margin-top: 4px;
+  font-size: 18px;
+}
+.risk .inputs {
+  padding: 12px 22px;
+  gap: 16px;
+}
+.risk fieldset {
+  min-width: 0;
+}
+.risk :is(button:not(.grip), input, select) {
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  padding: 8px 12px;
+  border-radius: 8px;
+  max-width: 100%;
+  font-size: 14px;
+}
+.risk label {
+  display: block;
+  min-width: 0;
+}
+.risk label > * {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.risk button:not(.grip) {
+  cursor: pointer;
+  font-weight: 500;
+}
+.risk button:hover {
   background: var(--accent);
-  color: var(--brand);
-  border-color: var(--brand);
 }
 .risk button.primary {
   background: var(--foreground);
   color: var(--background);
 }
-.risk table {
-  width: 100%;
-  white-space: nowrap;
-  text-align: right;
+.risk small {
+  margin-right: auto;
 }
-.risk th,
-.risk td {
-  padding: 10px;
-  border-bottom: 1px solid var(--border);
+@media (max-width: 1000px) {
+  .risk :is(.summary, dl, .inputs) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 14px;
+  }
 }
-.risk th:first-child,
-.risk td:first-child {
-  text-align: left;
-  padding-left: 0;
+@media (max-width: 480px) {
+  .risk :is(.inputs, dl) {
+    grid-template-columns: 1fr;
+  }
+  .risk .summary > div {
+    padding: 0 10px;
+  }
+}
+.risk section .bar {
+  padding: 14px 20px 14px 36px;
+}
+.risk h2,
+.risk .summary > div > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.risk h2 {
+  font-size: 16px;
+}
+.risk :is(.summary, h2) svg {
+  width: 15px;
+  height: 15px;
+  color: var(--muted-foreground);
+  flex: none;
+}
+.risk .summary,
+.risk .daily {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+  row-gap: 12px;
+}
+.risk .summary {
+  padding: 18px 0 18px 16px;
+}
+.risk .daily {
+  padding: 4px 0 16px 16px;
+}
+.risk .daily > div,
+.risk .summary > div {
+  padding: 0 20px;
+}
+.risk .daily strong {
+  font-size: 21px;
+}
+.risk .daily > div + div {
+  border-left: 1px solid var(--border);
+}
+.risk .milestones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  padding: 14px 24px 14px 36px;
+  gap: 20px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
 }
 .risk progress {
-  display: block;
   width: 100%;
-  margin: 9px 0;
-  height: 10px;
-  accent-color: var(--brand);
+  height: 5px;
+  display: block;
+  margin-top: 8px;
+  border: none;
+  border-radius: 6px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--accent);
+  --fill: var(--profit-fill);
 }
-.risk .flag {
-  border-radius: 8px;
-  background: #d9770614;
-  color: light-dark(#904100, #ffb960);
-  padding: 6px 10px;
+.risk progress[aria-label="Loss limit"] {
+  --fill: var(--loss);
 }
-.dark .risk .flag {
-  color: #ffc680;
+.risk progress::-webkit-progress-bar {
+  background: var(--accent);
 }
-.risk p {
-  margin: 7px 0;
+.risk progress::-webkit-progress-value {
+  background: var(--fill);
 }
-.risk .pair {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
-  gap: 16px;
+.risk progress::-moz-progress-bar {
+  background: var(--fill);
+}
+.risk .bar button.daily-gear {
+  padding: 7px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted-foreground);
+}
+.risk .bar button.daily-gear:is(:hover, [aria-expanded="true"]) {
+  color: var(--foreground);
+  background: var(--accent);
+}
+.risk #daily-targets {
+  border-top: 1px solid var(--border);
+}
+.risk #daily-targets .inputs {
+  padding: 16px 36px 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
 }

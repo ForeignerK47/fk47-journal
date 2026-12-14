@@ -2,11 +2,13 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
-## [The Journal Lab v1.1.0](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.1.0) — 2026-12-13
+## [The Journal Lab v1.1.0](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.1.0) — 2026-12-14
 
-- Monitor live MT5 balances, equity, limits, open positions and margin from Risk management.
-- Review recorded floor breaches, compare accounts, explore scenarios and calculate position sizes.
-- Recompile the read-only JournalLabSync EA version 1.100 for extended metrics and a one-second default heartbeat. Follow the [setup guide](docs/risk-management.md).
+- Reissued v1.1.0 with four draggable Risk management cards for the account overview, Today, open positions and account rules.
+- Track consistency and the estimated profit still needed. Set personal daily targets from the gear on Today.
+- Configure static, intraday trailing and end-of-day trailing loss limits, a profit-triggered balance floor and minimum trading days.
+- See [Risk management](docs/risk-management.md) for calculation details. The read-only JournalLabSync EA version 1.100 is unchanged from the first v1.1.0 package.
+- Already using the original v1.1.0? Follow the [same-version installation steps](docs/windows-installation.md#replacing-the-original-v110). Earlier versions can update normally.
 
 ## [The Journal Lab v1.0.4](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.0.4) — 2026-12-13
 

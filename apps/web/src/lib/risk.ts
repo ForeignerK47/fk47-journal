@@ -72,12 +72,18 @@ export const fields = {
 export type Limit = keyof typeof fields;
 export const defaults = {
   ...(Object.fromEntries(Object.keys(fields).map((k) => [k, 0])) as Record<Limit, number>),
+  dayGainPercent: 0,
+  percentView: false,
   warn: 75,
   stale: 30,
   zone: "UTC",
   reset: "00:00",
   basis: "Balance",
   trail: "Static",
+  dailyTrail: "Static",
+  lockTrigger: 0,
+  lockFloor: 0,
+  milestoneLoss: 0,
   date: "",
   from: "00:00",
   until: "00:00",
@@ -97,6 +103,7 @@ export type Monitor = {
   day: string;
   high: number;
   endHigh: number;
+  highBalance?: number;
   lastBalance: number;
   highDay: number;
   lowDay: number;

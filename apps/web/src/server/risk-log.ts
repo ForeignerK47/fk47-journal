@@ -1,3 +1,4 @@
+import { floors } from "@/lib/account-rules";
 import { db } from "@/db";
 import {
   clock,
@@ -87,8 +88,8 @@ export function recordRisk(account: string, s: Snapshot, full: boolean, at = Dat
         risk: 0,
       });
   const previous = sql
-    .prepare("select at from risk_log where account=? order by minute desc limit 1")
-    .get(account) as { at: number } | undefined;
+    .prepare("select at,balance from risk_log where account=? order by minute desc limit 1")
+    .get(account) as { at: number; balance: number } | undefined;
   // Keep observed high water marks and threshold crossings beyond the minute chart.
   const rules: Rules | null = JSON.parse(old?.config || "null");
   let monitor: Monitor | null = JSON.parse(old?.monitor || "null");
@@ -124,6 +125,12 @@ export function recordRisk(account: string, s: Snapshot, full: boolean, at = Dat
         same ? start : (monitor?.lastBalance ?? start),
         rules.peak,
       ),
+      highBalance: Math.max(
+        monitor?.highBalance ?? 0,
+        monitor?.lastBalance ?? 0,
+        previous?.balance ?? 0,
+        balance,
+      ),
       lastBalance: balance,
       highDay: Math.max(same ? monitor!.highDay : equity, equity),
       lowDay: Math.min(same ? monitor!.lowDay : equity, equity),
@@ -135,22 +142,10 @@ export function recordRisk(account: string, s: Snapshot, full: boolean, at = Dat
         if (equity <= floor && !monitor!.breaches.some((x) => x.day === key && x.kind === kind))
           monitor!.breaches.push({ at, day: key, kind, floor, equity });
       };
-      if (base != null && rules.daily) record("Daily", base - rules.daily);
+      const limits = floors(rules, start, monitor, key, balance);
+      if (limits.daily != null) record("Daily", limits.daily);
       if (base != null && rules.personal) record("Personal", base - rules.personal);
-      const anchor =
-        rules.trail === "Static"
-          ? start
-          : rules.trail === "Equity"
-            ? monitor.high
-            : monitor.endHigh;
-      if (start > 0 && rules.total)
-        record(
-          "Overall",
-          Math.min(
-            rules.trail !== "Static" && rules.lock ? rules.lock : Infinity,
-            anchor - rules.total,
-          ),
-        );
+      if (limits.overall != null) record("Overall", limits.overall);
     }
   }
   sql

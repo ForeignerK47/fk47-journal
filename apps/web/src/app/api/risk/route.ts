@@ -4,6 +4,7 @@ import { mt5Bindings } from "@/server/mt5-connections";
 import { defaults, type Feed, type Reading, type Deal } from "@/lib/risk";
 export const dynamic = "force-dynamic";
 export const GET = handler((req: Request) => {
+  const compact = new URL(req.url).searchParams.has("compact");
   const live = new URL(req.url).searchParams.has("live");
   const stamp = mt5Bindings()
     .map(({ accountId }) => {
@@ -44,7 +45,7 @@ export const GET = handler((req: Request) => {
           | undefined;
         const samples = sql
           .prepare("select * from risk_log where account=? order by minute desc limit ?")
-          .all(id, live ? 2 : 46080)
+          .all(id, compact ? 1 : live ? 2 : 46080)
           .reverse() as Reading[];
         const trades = live
           ? []
@@ -65,8 +66,8 @@ export const GET = handler((req: Request) => {
             initial: a.initial_balance,
             s: JSON.parse(a.snapshot_json || "null"),
             config: { ...defaults, zone: zone || "UTC", ...JSON.parse(state?.config || "{}") },
-            events: JSON.parse(state?.events || "[]"),
-            first: JSON.parse(state?.positions || "{}"),
+            events: compact ? [] : JSON.parse(state?.events || "[]"),
+            first: compact ? {} : JSON.parse(state?.positions || "{}"),
             full: state?.full_sync ?? null,
             samples,
             trades,
@@ -87,10 +88,28 @@ export const POST = handler(async (req: Request) => {
     "Same-origin JSON required.",
   );
   const body = await req.json().catch(() => null);
-  requireValue(
-    body?.config && mt5Bindings().some((b) => b.accountId === body.id),
-    "Invalid account.",
-  );
+  const binding = mt5Bindings().find((b) => b.accountId === body?.id);
+  requireValue(binding, "Invalid account.");
+  if (body.scope === "daily") {
+    requireValue(
+      [body.target, body.milestoneLoss].every((n) => Number.isFinite(n) && n >= 0),
+      "Enter non-negative daily targets.",
+    );
+    const config = {
+      ...defaults,
+      zone: binding.zone || "UTC",
+      target: body.target,
+      milestoneLoss: body.milestoneLoss,
+    };
+    db.$client
+      .prepare(
+        `insert into risk_state(account,config) values(?,?)
+      on conflict(account) do update set config=json_set(coalesce(config,excluded.config),'$.target',?,'$.milestoneLoss',?)`,
+      )
+      .run(body.id, JSON.stringify(config), body.target, body.milestoneLoss);
+    return ok({ saved: true });
+  }
+  requireValue(body.config, "Invalid rules.");
   const c = body.config as typeof defaults;
   requireValue(
     Object.keys(c).length === Object.keys(defaults).length &&
@@ -105,6 +124,15 @@ export const POST = handler(async (req: Request) => {
       }),
     "Invalid rules.",
   );
+  requireValue(
+    c.best <= 100 && Number.isSafeInteger(c.days) && (!c.dayGainPercent || c.days > 0),
+    "Check consistency and minimum trading days.",
+  );
+  if (body.initial !== undefined)
+    requireValue(
+      Number.isFinite(body.initial) && body.initial > 0,
+      "Enter a positive starting balance.",
+    );
   try {
     new Intl.DateTimeFormat("en", { timeZone: c.zone });
   } catch {
@@ -117,7 +145,8 @@ export const POST = handler(async (req: Request) => {
       c.stale >= 5 &&
       c.stale <= 300 &&
       ["Balance", "Equity", "Higher"].includes(c.basis) &&
-      ["Static", "Equity", "End of day"].includes(c.trail) &&
+      ["Static", "Equity", "End of day"].includes(c.dailyTrail) &&
+      ["Static", "Equity", "End of day", "Locked"].includes(c.trail) &&
       [c.from, c.until, c.reset].every((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) &&
       [c.date, c.expires].every((t) => !t || /^\d{4}-\d\d-\d\d$/.test(t)) &&
       c.blackout
@@ -133,10 +162,46 @@ export const POST = handler(async (req: Request) => {
       /^[A-Z]{3}$/.test(c.reporting),
     "Check event windows, limits, reporting currency, reset and session times.",
   );
-  db.$client
-    .prepare(
-      "insert into risk_state(account,config) values(?,?) on conflict(account) do update set monitor=case when json_extract(config,'$.zone')=json_extract(excluded.config,'$.zone') and json_extract(config,'$.reset')=json_extract(excluded.config,'$.reset') and json_extract(config,'$.basis')=json_extract(excluded.config,'$.basis') then monitor else json_set(monitor,'$.day','','$.base',null) end,config=excluded.config",
-    )
-    .run(body.id, JSON.stringify(c));
+  db.$client.transaction(() => {
+    if (body.scope === "rules") {
+      const saved = db.$client
+        .prepare("select config from risk_state where account=?")
+        .get(body.id) as { config: string | null } | undefined;
+      const current = JSON.parse(saved?.config || "{}");
+      c.target = current.target ?? 0;
+      c.milestoneLoss = current.milestoneLoss ?? 0;
+    }
+    if (c.trail === "Locked") {
+      const initial =
+        body.initial ??
+        (
+          db.$client.prepare("select initial_balance from accounts where id=?").get(body.id) as {
+            initial_balance: number;
+          }
+        ).initial_balance;
+      requireValue(
+        initial > 0 &&
+          c.total > 0 &&
+          c.lockTrigger > 0 &&
+          c.lockFloor > 0 &&
+          c.lockFloor >= initial - c.total &&
+          c.lockFloor <= initial + c.lockTrigger,
+        "Set a positive max loss and profit trigger. The locked floor must be between the original floor and trigger balance.",
+      );
+    }
+    if (body.initial !== undefined) {
+      requireValue(
+        db.$client
+          .prepare("update accounts set initial_balance=? where id=? and archived_at is null")
+          .run(body.initial, body.id).changes === 1,
+        "Account unavailable.",
+      );
+    }
+    db.$client
+      .prepare(
+        "insert into risk_state(account,config) values(?,?) on conflict(account) do update set monitor=case when json_extract(config,'$.zone')=json_extract(excluded.config,'$.zone') and json_extract(config,'$.reset')=json_extract(excluded.config,'$.reset') and json_extract(config,'$.basis')=json_extract(excluded.config,'$.basis') then monitor else json_set(monitor,'$.day','','$.base',null) end,config=excluded.config",
+      )
+      .run(body.id, JSON.stringify(c));
+  })();
   return ok({ saved: true });
 });
