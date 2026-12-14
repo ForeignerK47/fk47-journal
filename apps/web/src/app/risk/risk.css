@@ -423,3 +423,20 @@
     padding: 9px;
   }
 }
+.risk .target-hit {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+  color: var(--profit);
+}
+.risk .target-hit > div > div,
+.risk .milestones small {
+  font-weight: 400;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.risk .milestones small {
+  display: block;
+  margin-top: 5px;
+}

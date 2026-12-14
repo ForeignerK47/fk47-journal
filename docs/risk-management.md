@@ -20,7 +20,11 @@ Drag the six-dot handle on a card to move it. With the handle focused, press Spa
 
 Select the gear beside the date on **Today** to set your personal profit target and loss limit. Choose account currency or a percentage of starting balance, then select **Save targets**.
 
-Today groups trades by closing time using the account reset. Net P&L adds all net closes, with gains in green and losses in red. Win rate divides profitable closes by all closes, including break-even trades. Personal milestones use today's net closed P&L. For example, with +80 net, a 300 profit target is 220 away and a 200 loss limit is 280 away. Set either milestone to zero to switch it off. These settings are independent of the account loss limits.
+Both remaining amounts use live net P&L. Today adds this session's buy and sell deal results including signed commissions, fees and swaps to full open P&L, including overnight positions. It excludes balance adjustments. With +80 net, a 300 profit target is 220 away and a 200 loss limit is 280 away. Win rate uses closed trades only. Zero disables a milestone.
+
+At the profit target a checkmark replaces the progress bar. Verify any remaining positions in MT5. Once flat, Today shows “Come back tomorrow” until reset. The checkmark records reaching the target even if exit costs reduce the final result.
+
+Only the separately enabled [account-wide closer](../bridges/mt5/README.md#optional-account-wide-profit-closer) can submit close requests. It closes all open positions regardless of origin. Execution time and final proceeds are not guaranteed. The loss limit remains informational.
 
 ## Edit account rules
 

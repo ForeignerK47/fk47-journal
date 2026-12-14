@@ -74,3 +74,5 @@ Version 1.0.2 and later report backup health under Settings → About and retrie
 ## G. Uninstall
 
 Stop the server, remove the EA from its chart if no longer needed, preserve database and external backups, then delete only the intended installation directory. Node.js can be uninstalled separately if no other applications need it.
+
+The optional [MT5 profit closer](../bridges/mt5/README.md#optional-account-wide-profit-closer) requires separate compilation and activation. It can close all positions on the account. Test on demo first.

@@ -30,6 +30,27 @@ int OnInit()
 }
 void OnDeinit(const int reason){EventKillTimer();}
 void OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &request,const MqlTradeResult &result){dirty=true;}
+// The sync EA only publishes session settings to this terminal. It never trades.
+string TargetKey(){return "JL."+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"."+AccountInfoString(ACCOUNT_SERVER)+".";}
+void ShareSession(string headers,string key){
+ if(StringLen(key)>50 || key!=TargetKey())return;
+ string lines[];
+ int count=StringSplit(headers,'\n',lines);
+ GlobalVariableSet(key+"seen",0);
+ for(int i=0;i<count;i++){
+  string line=lines[i];
+  StringToLower(line);
+  if(StringFind(line,"x-journal-session:")!=0)continue;
+  string fields[];
+  if(StringSplit(StringSubstr(line,StringLen("x-journal-session:")),'|',fields)!=4)return;
+  if(!GlobalVariableSet(key+"from",StringToDouble(fields[0])))return;
+  if(!GlobalVariableSet(key+"until",StringToDouble(fields[1])))return;
+  if(!GlobalVariableSet(key+"goal",StringToDouble(fields[2])))return;
+  if(!GlobalVariableSet(key+"day",StringToDouble(fields[3])))return;
+  GlobalVariableSet(key+"seen",(double)TimeLocal());
+  return;
+ }
+}
 void OnTimer()
 {
  static datetime last=0;
@@ -49,6 +70,7 @@ void OnTimer()
  bool delta=!full && dirty;
  long nextWatermark=watermark;
  if((full || delta) && !HistorySelect(full ? 0 : (datetime)(watermark/1000),TimeTradeServer()+86400)){Print("HistorySelect failed");return;}
+ string key=TargetKey();
  string login=IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN));
  string body="{\"login\":"+Q(login)+",\"server\":"+Q(AccountInfoString(ACCOUNT_SERVER))+",\"currency\":"+Q(AccountInfoString(ACCOUNT_CURRENCY))+",\"deals\":[";
  if(delta) StringReplace(body,"\"deals\":[","\"mode\":\"incremental\",\"deals\":[");
@@ -87,8 +109,13 @@ void OnTimer()
    ",\"commissionPaid\":"+Num(MathMax(0.0,-commission))+
    ",\"profit\":"+Num(HistoryDealGetDouble(t,DEAL_PROFIT))+"}";
  }
+ double armedAt=GlobalVariableGet(key+"armedAt");
+ double recent=(double)TimeLocal()-armedAt;
  body+="],\"snapshot\":{\"balance\":"+Num(AccountInfoDouble(ACCOUNT_BALANCE))+",\"equity\":"+Num(AccountInfoDouble(ACCOUNT_EQUITY))
- +",\"serverTime\":"+IntegerToString(TimeTradeServer())+
+ +",\"triggerStart\":"+Num(GlobalVariableGet(key+"hitDay"))+
+ ",\"triggerTarget\":"+Num(GlobalVariableGet(key+"hitGoal"))+
+ ",\"armedTarget\":"+Num(recent>=0 && recent<=3 ? GlobalVariableGet(key+"armed") : 0)+
+",\"serverTime\":"+IntegerToString(TimeTradeServer())+
  ",\"floating\":"+Num(AccountInfoDouble(ACCOUNT_PROFIT))+
  ",\"margin\":"+Num(AccountInfoDouble(ACCOUNT_MARGIN))+
  ",\"free\":"+Num(AccountInfoDouble(ACCOUNT_MARGIN_FREE))+
@@ -140,6 +167,6 @@ void OnTimer()
  ArrayResize(data,n-1);
  ResetLastError();
  int status=WebRequest("POST",JournalUrl,"Content-Type: application/json\r\nAuthorization: Bearer "+SyncToken+"\r\n",5000,data,response,headers);
- if(status==200){if(full || delta){dirty=false;watermark=nextWatermark;}if(full){forceFull=false;last=TimeLocal();}if(failed || full || count>0)Print("Journal sync OK: ",count," deals");failed=false;}
+ if(status==200){ShareSession(headers,key);if(full || delta){dirty=false;watermark=nextWatermark;}if(full){forceFull=false;last=TimeLocal();}if(failed || full || count>0)Print("Journal sync OK: ",count," deals");failed=false;}
  else {retry=GetTickCount64()+5000;dirty=true;forceFull=true;if(!failed || TimeLocal()-lastError>=60){Print("Journal sync failed: HTTP ",status," MT5 error ",GetLastError());lastError=TimeLocal();}failed=true;}
 }

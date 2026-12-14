@@ -55,6 +55,8 @@ This guide assumes you have never installed software from GitHub before. You do 
 
 ## 1. Overview
 
+**Optional trading feature.** The separate [MT5 profit closer](bridges/mt5/README.md#optional-account-wide-profit-closer) can close every open position on the account. It is disabled by default. Test on demo before use.
+
 The Journal Lab is an independent fork of [LuxAlgo Trade Journal](https://github.com/LuxAlgo/trade-journal). It adds a Windows-oriented installation workflow and a native MQL5 Expert Advisor (EA) for read-only MT5 account synchronization while retaining the inherited journal features.
 
 The journal runs on your own computer. Your browser is the interface, not the storage location. The default database is a local SQLite file. No paid journal subscription or hosted journal account is required. Optional external AI or market-data providers may have their own fees and privacy policies.
@@ -89,7 +91,8 @@ MT5 is the custom automatic synchronization integration of this fork. Other inhe
 
 ```text
 MetaTrader 5 desktop
-  └── JournalLabSync.mq5 (read-only EA)
+  ├── JournalLabSync.mq5 (read-only EA)
+  └── JournalLabTargetClose.mq5 (optional trading EA)
         └── HTTP POST + private connection token
               └── 127.0.0.1:3000/api/mt5-sync
                     └── Next.js journal server
@@ -583,5 +586,7 @@ Additional resources:
 - [MIT license](LICENSE)
 - [Upstream trademark policy](TRADEMARKS.md)
 - [Original LuxAlgo Trade Journal](https://github.com/LuxAlgo/trade-journal)
+
+**Optional trading feature.** The separate [MT5 profit closer](bridges/mt5/README.md#optional-account-wide-profit-closer) can close every open position on the account. It is disabled by default. Test on demo before use.
 
 The Journal Lab is an independent fork, not affiliated with or endorsed by LuxAlgo or MetaQuotes. Original copyright and license notices are retained. The software is provided as-is. It is a recordkeeping and analysis tool, not investment advice or a guarantee of trading performance.

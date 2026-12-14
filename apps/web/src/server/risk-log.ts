@@ -1,3 +1,4 @@
+import { sessionStart } from "./daily-target";
 import { floors } from "@/lib/account-rules";
 import { db } from "@/db";
 import {
@@ -10,7 +11,13 @@ import {
   type Observation,
   type First,
 } from "@/lib/risk";
-export function recordRisk(account: string, s: Snapshot, full: boolean, at = Date.now()) {
+export function recordRisk(
+  account: string,
+  s: Snapshot,
+  full: boolean,
+  at = Date.now(),
+  heartbeat = false,
+) {
   const sql = db.$client,
     minute = Math.floor(at / 60000);
   const old = sql.prepare("select * from risk_state where account=?").get(account) as
@@ -116,7 +123,29 @@ export function recordRisk(account: string, s: Snapshot, full: boolean, at = Dat
               : rules.basis === "Equity"
                 ? equity
                 : Math.max(balance, equity);
+    // Deal cash uses the broker gross result and the original combined fee exactly once.
+    const cashToday =
+      heartbeat && same && monitor?.cashToday != null
+        ? monitor.cashToday
+        : (
+            sql
+              .prepare(
+                `select coalesce(sum(coalesce(json_extract(import_metadata_json,'$.reportedGrossPnl'),0)-fee),0) as net from executions where account_id=? and source='sync' and executed_at>=?`,
+              )
+              .get(account, new Date(sessionStart(rules.zone, rules.reset, at)).toISOString()) as {
+              net: number;
+            }
+          ).net;
+    const reached =
+      rules.target > 0 &&
+      ((same && monitor?.reached === rules.target) ||
+        (s.floating != null && cashToday + s.floating + 1e-8 >= rules.target) ||
+        (s.triggerTarget === rules.target &&
+          s.triggerStart === sessionStart(rules.zone, rules.reset, at) / 1000));
     monitor = {
+      cashToday,
+      reached: reached ? rules.target : 0,
+
       day: key,
       base,
       high: Math.max(monitor?.high ?? start, equity, rules.peak),

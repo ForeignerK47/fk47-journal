@@ -1,3 +1,4 @@
+import { dailyHeader } from "@/server/daily-target";
 import { recordRisk } from "@/server/risk-log";
 import { foreignExecution } from "@/db/bootstrap";
 import { authenticateMt5 } from "@/server/mt5-connections";
@@ -18,6 +19,15 @@ export const POST = handler(
     const binding = authenticateMt5(request.headers.get("authorization"));
     if (!binding) return bad("Unauthorized", 401);
     const { accountId, login, server, offset, zone } = binding;
+    const reply = (result: unknown) => {
+      const row = db.$client
+        .prepare("select config from risk_state where account=?")
+        .get(accountId) as { config: string | null } | undefined;
+      const config = row?.config ? JSON.parse(row.config) : null;
+      return ok(result, {
+        headers: { "X-Journal-Session": config ? dailyHeader(config, binding, Date.now()) : "0" },
+      });
+    };
     const account = db.select().from(accounts).where(eq(accounts.id, accountId)).get();
     requireValue(
       account && !account.archivedAt && account.kind === "import",
@@ -75,13 +85,13 @@ export const POST = handler(
         );
         requireValue(!mixed, "Use a new account; do not mix imports.");
         recordMt5Levels(accountId, snapshot, new Date().toISOString());
-        recordRisk(accountId, snapshot, false);
+        recordRisk(accountId, snapshot, false, Date.now(), true);
         db.update(accounts)
           .set({ snapshotJson: JSON.stringify(snapshot), lastSyncAt: new Date().toISOString() })
           .where(eq(accounts.id, accountId))
           .run();
       });
-      return ok({ heartbeat: true });
+      return reply({ heartbeat: true });
     }
     const incremental = body.mode === "incremental";
     const existing = listExecutions(accountId).map((e) => {
@@ -204,7 +214,7 @@ export const POST = handler(
         })
         .where(eq(accounts.id, accountId))
         .run();
-      return ok(result);
+      return reply(result);
     });
   },
   { public: true },

@@ -95,13 +95,27 @@ export function floors(
 
 export function commissionTotals(rows: Commission[], zone: string, reset: string, today: string) {
   const { day } = clock(zone, reset);
-  let daily: number | null = 0;
+  let daily: number | null = 0,
+    cash = 0;
   const positions = new Map<string, number | null>();
-  for (const { at, positionId, paid } of rows) {
+  for (const { at, positionId, paid, cash: result } of rows) {
     const prior = positions.get(positionId);
     positions.set(positionId, prior === null || paid === null ? null : (prior ?? 0) + paid);
-    if (day(Date.parse(at)) === today)
+    if (day(Date.parse(at)) === today) {
+      cash += result ?? 0;
       daily = daily === null || paid === null ? null : daily + paid;
+    }
   }
-  return { daily, positions };
+  return { daily, positions, cash };
+}
+
+export function liveMilestones(
+  cash: number,
+  floating: number | undefined,
+  goal: number,
+  loss: number,
+) {
+  if (floating == null) return { net: null, toProfit: null, toLoss: null };
+  const net = Math.round((cash + floating) * 1e8) / 1e8;
+  return { net, toProfit: Math.max(0, goal - net), toLoss: Math.max(0, loss + net) };
 }

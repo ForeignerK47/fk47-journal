@@ -150,6 +150,12 @@ it("stores scoped readings and changes, enforces request origin, filters account
   });
   expect((await scoped({ scope: "rules", config: { ...lock, best: 33 } })).status).toBe(200);
   expect((await read()).config).toMatchObject({ target: 300, milestoneLoss: 100, best: 33 });
+  const at = Date.parse("2030-01-01T12:00:00Z");
+  recordRisk(accountId, { ...body[0].s, floating: 300 }, false, at);
+  recordRisk(accountId, { ...body[0].s, floating: 0, positions: [] }, false, at + 1000, true);
+  expect((await read()).monitor.reached).toBe(300);
+  recordRisk(accountId, { ...body[0].s, floating: 0 }, false, at + 86400000, true);
+  expect((await read()).monitor.reached).toBe(0);
   db.delete(accounts).run();
   expect(db.$client.prepare("select * from risk_log").all()).toHaveLength(0);
 });

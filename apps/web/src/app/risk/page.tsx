@@ -6,6 +6,7 @@ import { convertRule, tradingStats, qualifyingDays } from "@/lib/account-rules";
 import { Cards } from "./cards";
 import { CardTitle } from "@/components/ui/card";
 import {
+  CircleCheck,
   Settings,
   Wallet,
   Scale,
@@ -16,7 +17,7 @@ import {
   SlidersHorizontal,
   Layers3,
 } from "lucide-react";
-import { commissionTotals, floors, consistencyGap } from "@/lib/account-rules";
+import { liveMilestones, commissionTotals, floors, consistencyGap } from "@/lib/account-rules";
 import "./risk.css";
 const models: Record<string, string> = {
   Static: "Static",
@@ -123,7 +124,8 @@ function DailyTargets({ a, close }: { a: Feed; close: (saved: boolean) => void }
         </div>
         <div className="bar">
           <small role="status">
-            {error || "Personal targets use today’s net closed P&L. Enter 0 to turn either off."}
+            {error ||
+              "Targets include open P&L and paid deal costs. Enter 0 to turn either off. Auto-close requires the separate MT5 closer and a matching cash target."}
           </small>
           <button type="button" onClick={() => close(false)}>
             Cancel
@@ -353,10 +355,20 @@ function Account({
     [a.commissions, c.zone, c.reset, today],
   );
   const gap = consistencyGap(stats.best, stats.total, c.best);
-  const net = stats.profit + stats.loss;
+
   const days = qualifyingDays(stats, c.dayGainPercent, initial);
   const age = (now - (a.samples.at(-1)?.at ?? 0)) / 1000;
   const stale = err || !s || age > c.stale || age < 0;
+  const { net, toProfit, toLoss } = liveMilestones(
+    commissions.cash,
+    stale ? undefined : s?.floating,
+    c.target,
+    c.milestoneLoss,
+  );
+  const hit =
+    c.target > 0 &&
+    (toProfit === 0 || (a.monitor?.day === today && a.monitor.reached === c.target));
+  const armed = !stale && c.target > 0 && s?.armedTarget === c.target;
   const money = new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: a.currency,
@@ -464,8 +476,8 @@ function Account({
             </div>
             <div className="daily">
               <div>
-                <CardTitle>Net P&L</CardTitle>
-                <strong>{pnl(Math.round(net * 1e8) / 1e8)}</strong>
+                <CardTitle>Live net P&L</CardTitle>
+                <strong>{pnl(net)}</strong>
               </div>
               <div>
                 <CardTitle>Commissions paid</CardTitle>
@@ -496,35 +508,53 @@ function Account({
               />
             ) : (
               <div className="milestones">
+                {hit ? (
+                  <div className="target-hit" role="status">
+                    <CircleCheck size={20} />
+                    <div>
+                      Today’s profit target reached
+                      <div>
+                        {stale
+                          ? "Check positions in MT5"
+                          : s?.positions.length
+                            ? "Positions still open · Check MT5"
+                            : "Come back tomorrow"}
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
                 {(
                   [
-                    ["Profit target", c.target, net],
-                    ["Loss limit", c.milestoneLoss, -net],
+                    ["Profit target", c.target, toProfit],
+                    ["Loss limit", c.milestoneLoss, toLoss],
                   ] as const
-                ).map(([label, goal, progress]) => (
-                  <div key={label}>
-                    <div className="flex justify-between gap-2">
-                      <span>
-                        {label}
-                        {goal > 0 ? " · " + cash(goal) : ""}
-                      </span>
-                      <span>
-                        {!goal
-                          ? "Off"
-                          : progress >= goal
-                            ? "Reached"
-                            : cash(goal - progress) + " left"}
-                      </span>
+                ).map(([label, goal, left], index) =>
+                  hit && index === 0 ? null : (
+                    <div key={label}>
+                      <div className="flex justify-between gap-2">
+                        <span>
+                          {label}
+                          {goal > 0 ? " · " + cash(goal) : ""}
+                        </span>
+                        <span>
+                          {!goal
+                            ? "Off"
+                            : left == null
+                              ? "Waiting for MT5"
+                              : left === 0
+                                ? "Reached"
+                                : cash(left) + " left"}
+                        </span>
+                      </div>
+                      {goal > 0 && left != null && (
+                        <progress aria-label={label} max={goal} value={Math.max(0, goal - left)} />
+                      )}
+                      {index === 0 && goal > 0 && (
+                        <small>{armed ? "Auto-close armed" : "Auto-close not confirmed"}</small>
+                      )}
                     </div>
-                    {goal > 0 && (
-                      <progress
-                        aria-label={label}
-                        max={goal}
-                        value={Math.min(goal, Math.max(0, progress))}
-                      />
-                    )}
-                  </div>
-                ))}
+                  ),
+                )}
               </div>
             )}
           </>
