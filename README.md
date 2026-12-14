@@ -102,7 +102,7 @@ MetaTrader 5 desktop
 
 The EA sends account-bound data using a token. The server validates incoming deals, maps them into executions and reconstructs trades. MT5 deal identifiers are used to avoid duplicate imports. The EA attempts incremental synchronization after trade activity, sends account snapshots on its timer and performs a full history reconciliation approximately hourly.
 
-Both the MT5 terminal and journal server must be running for live synchronization. The EA does not place, modify or close orders. The journal is not an execution platform or risk enforcement system.
+Both the MT5 terminal and journal server must be running. JournalLabSync can close open positions and change protective levels while Algo Trading is enabled. Secure the dashboard and use a demo account for validation.
 
 ## 4. System requirements
 
