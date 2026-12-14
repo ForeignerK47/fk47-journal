@@ -253,7 +253,7 @@ Start with a demo account. For live or funded accounts, confirm the broker or pr
 
 ### 7.2 Create the connection
 
-Open the journal in your browser. In the left sidebar click Accounts. Find the MT5 connection panel and use its create connection form. Enter the actual login, server and currency. Configure the broker timezone or fixed UTC offset as described below. Copy the generated one-time token privately. Each account needs its own connection and token.
+Open the journal in your browser. In the left sidebar click Accounts. Choose **New prop account** and MetaTrader 5 for [prop firm objectives and expenses](docs/prop-firms.md#linked-trading-accounts), or **Personal MT5 account** for standalone sync. Enter the actual login, server and currency. Configure the broker timezone or fixed UTC offset as described below. Copy the generated one-time token privately. Each account needs its own connection and token.
 
 ### 7.3 Install the EA
 

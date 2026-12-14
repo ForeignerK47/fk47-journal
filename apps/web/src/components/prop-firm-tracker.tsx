@@ -1,4 +1,5 @@
 "use client";
+import { DeleteProp } from "./prop-firm-forms";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDownLeft,
@@ -952,6 +953,7 @@ export function PropFirmTracker() {
                               >
                                 {a.archived ? "Restore" : "Archive"}
                               </Button>
+                              <DeleteProp account={a} disabled={readOnly} refresh={refresh} />
                             </div>
                           </CardContent>
                         </Card>

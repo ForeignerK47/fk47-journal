@@ -1,3 +1,4 @@
+import { revokeMt5Binding } from "@/server/mt5-connections";
 import { eq } from "drizzle-orm";
 import { accounts, db, executions, trades } from "@/db";
 import { bad, handler, ok, requireValue } from "@/server/api";
@@ -58,7 +59,25 @@ export const PATCH = handler(async (request: Request, { params }: Params) => {
 
 export const DELETE = handler(async (_request: Request, { params }: Params) => {
   const { id } = await params;
+  const body = await _request.json().catch(() => null);
   db.transaction((tx) => {
+    const account = tx.select().from(accounts).where(eq(accounts.id, id)).get();
+    requireValue(account && body?.confirm === account.name, "Type the account name to confirm.");
+    revokeMt5Binding(id);
+    db.$client
+      .prepare("delete from settings where key=? or instr(key,?)=1")
+      .run("mt5Levels:" + id, "execution-v2:" + id + ":");
+    db.$client
+      .prepare(
+        "delete from attachments where owner_type='trade' and owner_id in (select key from trades where account_id=?)",
+      )
+      .run(id);
+    db.$client
+      .prepare(
+        "delete from trade_rule_checks where trade_key in (select key from trades where account_id=?)",
+      )
+      .run(id);
+
     tx.delete(trades).where(eq(trades.accountId, id)).run();
     tx.delete(executions).where(eq(executions.accountId, id)).run();
     tx.delete(accounts).where(eq(accounts.id, id)).run();

@@ -25,6 +25,9 @@ CREATE TABLE IF NOT EXISTS accounts (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS firm_sessions(
+account TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,day TEXT NOT NULL,
+anchor REAL, high REAL NOT NULL, low REAL NOT NULL, draw REAL NOT NULL, PRIMARY KEY(account,day));
 CREATE TABLE IF NOT EXISTS risk_log (
  account TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
  minute INTEGER NOT NULL, at INTEGER NOT NULL, first_at INTEGER NOT NULL,
@@ -223,6 +226,11 @@ export const foreignExecution = `source <> 'sync' OR CASE WHEN json_valid(import
 
 function migrate(sqlite: Database.Database) {
   sqlite.exec(BOOTSTRAP_SQL);
+  if (!hasColumn(sqlite, "prop_accounts", "profile"))
+    sqlite.exec("ALTER TABLE prop_accounts ADD COLUMN profile TEXT");
+  sqlite.exec(
+    "CREATE INDEX IF NOT EXISTS prop_linked_active ON prop_accounts(journal_account_id) WHERE profile IS NOT NULL AND archived=0 AND status='active'",
+  );
   if (!hasColumn(sqlite, "folders", "deleted_at")) {
     sqlite.exec("ALTER TABLE folders ADD COLUMN deleted_at TEXT");
   }

@@ -25,6 +25,7 @@ export const EXPENSE_CATEGORIES = [
   "other",
 ] as const;
 export type PropAccount = {
+  profile?: import("./ftm").Profile | null;
   id: string;
   firm: string;
   name: string;
