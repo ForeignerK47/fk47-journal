@@ -6,14 +6,29 @@ import { accounts, db } from "@/db";
 import { handler, ok, requireValue } from "@/server/api";
 
 import { mt5Bindings, saveMt5Binding, revokeMt5Binding } from "@/server/mt5-connections";
-export const GET = handler(() =>
-  ok({
+export const GET = handler((request: Request) => {
+  if (request && new URL(request.url).searchParams.has("revision")) {
+    return ok(
+      db.$client
+        .prepare(
+          "SELECT account,revision FROM risk_state WHERE revision IS NOT NULL ORDER BY account",
+        )
+        .all(),
+    );
+  }
+  return ok({
     connections: mt5Bindings().flatMap(({ hash, ...b }) => {
       const a = db.select().from(accounts).where(eq(accounts.id, b.accountId)).get();
       return a
         ? [
             {
               ...b,
+              fullSync:
+                (
+                  db.$client
+                    .prepare("SELECT full_sync FROM risk_state WHERE account=?")
+                    .get(a.id) as { full_sync: number | null } | undefined
+                )?.full_sync ?? null,
               name: a.name,
               lastSyncAt: a.lastSyncAt,
               archivedAt: a.archivedAt,
@@ -22,8 +37,8 @@ export const GET = handler(() =>
           ]
         : [];
     }),
-  }),
-);
+  });
+});
 export const POST = handler(async (request: Request) => {
   // Browser-only management: prevent cross-origin form submissions.
   requireValue(
@@ -40,6 +55,14 @@ export const POST = handler(async (request: Request) => {
     requireValue(typeof b.accountId === "string", "Account required.");
     revokeMt5Binding(b.accountId);
     return ok({ revoked: true });
+  }
+  if (b.action === "resync") {
+    requireValue(
+      mt5Bindings().some((x) => x.accountId === b.accountId),
+      "Connection not found.",
+    );
+    db.$client.prepare("UPDATE risk_state SET full_sync=NULL WHERE account=?").run(b.accountId);
+    return ok({ pending: true });
   }
   if (b.action === "rotate") {
     const old = mt5Bindings().find((x) => x.accountId === b.accountId);

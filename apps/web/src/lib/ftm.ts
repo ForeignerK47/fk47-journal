@@ -1,5 +1,5 @@
 import { clock, type Feed } from "./risk";
-import { consistencyGap } from "./account-rules";
+import { consistencyGap, recoveredReset } from "./account-rules";
 import type { PropAccount } from "./prop-firms";
 export const firmName = "Funded Trader Markets";
 export const plans = {
@@ -207,7 +207,18 @@ export function objectives(a: Feed, p: ObjectiveInput, now: number, stale: boole
   if ([...exits].some(([k, t]) => date.day(t) !== date.day(end.get(k)!)))
     check("Partial close", "Review grouped exits across sessions with FTM", null);
   const current = live ? Math.min(balance, equity) : null;
-  const base = f.resetDate === today && f.reset ? f.reset : p.session === today ? p.anchor : null;
+  const observed =
+    f.resetDate === today && f.reset ? f.reset : p.session === today ? p.anchor : null;
+  const base =
+    observed ??
+    (live &&
+    !p.paidOn &&
+    !f.cycle &&
+    !paidMismatch() &&
+    a.initial === size &&
+    a.currency === p.currency
+      ? recoveredReset(a, date.day, date.day(now), true)
+      : null);
   const high = Math.max(size, p.high, f.peak, balance ?? 0);
   if (!r.two && !f.peak && p.openedOn < today && p.high === size && net > 0 && start !== today)
     check("Balance peak", "Confirm prior high in Accounts if earlier sessions are missing", null);
@@ -227,7 +238,9 @@ export function objectives(a: Feed, p: ObjectiveInput, now: number, stale: boole
     check(
       label,
       cash(threshold) +
-        " floor · " +
+        (label.startsWith("Daily") && observed == null
+          ? " floor (reconstructed) · "
+          : " floor · ") +
         (touched ? "limit reached" : cash(current - threshold) + " left"),
       !touched,
     );

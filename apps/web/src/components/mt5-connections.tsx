@@ -9,6 +9,7 @@ type Connection = {
   name: string;
   login: string;
   server: string;
+  fullSync: number | null;
   lastSyncAt: string | null;
   archivedAt: string | null;
   levels?: { id: string; symbol: string; sl: number; tp: number; observedAt: string }[];
@@ -135,6 +136,13 @@ export function Mt5Connections({ onChange }: { onChange: () => void }) {
                     fmtSyncTime(c.lastSyncAt)
                   : "Waiting for first sync"}
             </p>
+            {!c.archivedAt && (
+              <p className="text-xs text-muted-foreground" role="status">
+                {c.fullSync
+                  ? "Last full history sync · " + fmtSyncTime(new Date(c.fullSync).toISOString())
+                  : "Waiting for full history from MT5"}
+              </p>
+            )}
           </div>
           <details className="w-full">
             <summary>Observed SL/TP history (latest 100)</summary>
@@ -145,6 +153,15 @@ export function Mt5Connections({ onChange }: { onChange: () => void }) {
               </p>
             ))}
           </details>
+          {!c.archivedAt && (
+            <Button
+              variant="outline"
+              disabled={busy || !c.fullSync}
+              onClick={() => void act({ action: "resync", accountId: c.accountId })}
+            >
+              Sync full history
+            </Button>
+          )}
           <Button
             variant="outline"
             disabled={busy}

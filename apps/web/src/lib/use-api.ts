@@ -1,6 +1,7 @@
 "use client";
 
-import { startTransition, useCallback, useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useState, useRef } from "react";
+import { watchHistory } from "./history-watch";
 import { acquireJson } from "./api-request";
 
 export interface ApiState<T> {
@@ -16,6 +17,7 @@ export const useApi = <T>(url: string | null): ApiState<T> => {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(Boolean(url));
   const [tick, setTick] = useState(0);
+  const inFlight = useRef<Promise<unknown> | null>(null);
   const [dataUrl, setDataUrl] = useState(url);
 
   useEffect(() => {
@@ -30,6 +32,7 @@ export const useApi = <T>(url: string | null): ApiState<T> => {
     setLoading(true);
     setError(null);
     const request = acquireJson<T>(url);
+    inFlight.current = request.promise;
     request.promise
       .then((body) => {
         if (cancelled) return;
@@ -51,12 +54,37 @@ export const useApi = <T>(url: string | null): ApiState<T> => {
         }
       });
     return () => {
+      inFlight.current = null;
       cancelled = true;
       request.release();
     };
   }, [url, tick]);
 
   const refresh = useCallback(() => setTick((value) => value + 1), []);
+  useEffect(() => {
+    if (
+      url &&
+      /^\/api\/(stats|accounts|trades|calendar|analysis|journal|workspace\/progress)(?:[?\/]|$)/.test(
+        url,
+      )
+    ) {
+      // Let a read started before the commit finish so deduplication cannot
+      // attach the refresh to the very same stale request.
+      let active = true;
+      const unsubscribe = watchHistory(() => {
+        const pending = inFlight.current;
+        const invalidate = () => {
+          if (active && inFlight.current === pending) refresh();
+        };
+        if (pending) void pending.then(invalidate, invalidate);
+        else invalidate();
+      });
+      return () => {
+        active = false;
+        unsubscribe();
+      };
+    }
+  }, [url, refresh]);
   const current = dataUrl === url;
   return {
     data: current ? data : null,

@@ -119,3 +119,33 @@ export function liveMilestones(
   const net = Math.round((cash + floating) * 1e8) / 1e8;
   return { net, toProfit: Math.max(0, goal - net), toLoss: Math.max(0, loss + net) };
 }
+
+// A fill ledger can recover a missed balance, but cannot price positions at a past reset.
+export function recoveredReset(
+  a: import("./risk").Feed,
+  day: (ms: number) => string,
+  today: string,
+  needsEquity: boolean,
+) {
+  if (!a.full || !a.s || a.offline || !a.commissions?.length || !(a.initial > 0)) return null;
+  if (
+    needsEquity &&
+    a.trades.some(
+      (t) =>
+        day(Date.parse(t.openedAt)) < today &&
+        (!t.closedAt || day(Date.parse(t.closedAt)) >= today),
+    )
+  )
+    return null;
+  let total = 0,
+    current = 0;
+  for (const row of a.commissions) {
+    if (row.cash == null || !Number.isFinite(row.cash)) return null;
+    const key = day(Date.parse(row.at));
+    if (key > today) return null;
+    total += row.cash;
+    if (key === today) current += row.cash;
+  }
+  if (Math.abs(a.initial + total - a.s.balance) > 0.005) return null;
+  return a.s.balance - current;
+}

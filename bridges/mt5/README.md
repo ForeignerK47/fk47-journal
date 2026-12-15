@@ -39,3 +39,11 @@ Remove **both** old EAs before attaching the new JournalLabSync once. The update
 - Today includes buy/sell results, commission, fees and swaps plus full floating profit. A net 100 goal with 20 paid and no other results requires 120 gross. Separate balance operations are excluded. The EA checks ticks and a 100 ms timer between sync calls. Network delays, fills, fees and rejection can affect the outcome. Automatic closes retry remaining positions while armed. Pending orders stay in place and new trades are possible after completion.
 - Use Close for full size or choose a percentage or lot amount that meets the broker volume step. TP/SL takes absolute prices. Blank leaves a level unchanged and zero removes it. Select up to 30 rows for full closes or select one symbol for bulk TP/SL. Review all tickets before confirming.
 - Manual requests expire after five seconds if undelivered. Each batch is sent once and may succeed only in part. Check positions and the Experts log before retrying. Avoid concurrent changes, particularly on netting accounts where a partial reduction uses an opposite deal. Disable Algo Trading for monitoring only.
+
+## Catching up after downtime
+
+Keep MT5 connected with JournalLabSync 1.201 running. After a journal restart or a gap of more than 30 seconds, the journal requests full history before accepting further partial updates. If a heartbeat arrives first, a single HTTP 409 in Experts followed by a full retry about five seconds later is expected. Existing trades are matched by ticket.
+
+In Accounts, check **Last full history sync**. Choose **Sync full history** to request another pass without changing your token. Wait for the timestamp to advance. If it stays pending, check Experts and compare MT5 History with the journal before relying on totals. Never clear trades to force a refresh.
+
+A reconstructed daily reset uses the starting balance and broker deal cash only when they reconcile with the current balance. Check it against the broker statement. Where reset equity matters and positions were held across reset, enter the verified reference. History cannot reveal unobserved intraday equity extremes.

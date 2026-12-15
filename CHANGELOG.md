@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [The Journal Lab v1.2.1](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.2.1) — 2026-12-15
+
+- Request full MT5 history after a restart, a sync gap or an unexplained balance or position change. Accounts shows the last full sync and offers **Sync full history**.
+- Refresh open trade and performance views when history arrives.
+- Reconstruct missed daily resets from reconciled deal cash where possible. Overnight equity still needs verification.
+
 ## [The Journal Lab v1.2.0](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.2.0) — 2026-12-14
 
 - Create a trading account, prop firm record and expenses together, or link existing accounts without replacing the MT5 connection.

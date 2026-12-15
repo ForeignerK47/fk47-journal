@@ -80,6 +80,34 @@ export const POST = handler(
       body.mode === undefined || body.mode === "snapshot" || body.mode === "incremental",
       "Unknown sync mode.",
     );
+    // An EA receiving a non-200 response retries with full history. Never acknowledge
+    // a partial reading after downtime or dispatch commands from that reading.
+    if (body.mode && body.snapshot !== undefined) {
+      const incoming = validateMt5Snapshot(body.snapshot);
+      const state = db.$client
+        .prepare("SELECT full_sync FROM risk_state WHERE account=?")
+        .get(accountId) as { full_sync: number | null } | undefined;
+      const now = Date.now();
+      const gap = now - Date.parse(fresh.lastSyncAt ?? "");
+      const previous = fresh.snapshotJson && JSON.parse(fresh.snapshotJson);
+      const exposure = (s: typeof incoming) =>
+        s.positions
+          .map((p) => [p.id, p.side, p.quantity, p.entry].join(":"))
+          .sort()
+          .join("|");
+      if (
+        !state?.full_sync ||
+        state.full_sync < now - process.uptime() * 1000 ||
+        !Number.isFinite(gap) ||
+        gap < 0 ||
+        gap > 30000 ||
+        !previous ||
+        (body.deals.length === 0 &&
+          (incoming.balance !== previous.balance || exposure(incoming) !== exposure(previous)))
+      ) {
+        return bad("Full MT5 history required. Retry with all deals.", 409);
+      }
+    }
     // Snapshot-only heartbeat does not modify execution history.
     if (body.mode === "snapshot") {
       requireValue(body.deals.length === 0 && body.snapshot !== undefined, "Invalid heartbeat.");
@@ -89,10 +117,13 @@ export const POST = handler(
           sql`SELECT 1 FROM executions WHERE account_id=${accountId} AND (${sql.raw(foreignExecution)}) LIMIT 1`,
         );
         requireValue(!mixed, "Use a new account; do not mix imports.");
-        recordMt5Levels(accountId, snapshot, new Date().toISOString());
+        recordMt5Levels(accountId, snapshot, new Date(Date.now()).toISOString());
         recordRisk(accountId, snapshot, false, Date.now(), true);
         db.update(accounts)
-          .set({ snapshotJson: JSON.stringify(snapshot), lastSyncAt: new Date().toISOString() })
+          .set({
+            snapshotJson: JSON.stringify(snapshot),
+            lastSyncAt: new Date(Date.now()).toISOString(),
+          })
           .where(eq(accounts.id, accountId))
           .run();
       });
@@ -204,17 +235,17 @@ export const POST = handler(
         undefined,
         { preserveFees: true },
       );
-      requireValue(result.skipped === 0, "Incomplete execution import.");
+      requireValue(result.skipped === 0 && result.duplicates === 0, "Incomplete execution import.");
       if (snapshot) {
-        recordMt5Levels(accountId, snapshot, new Date().toISOString());
+        recordMt5Levels(accountId, snapshot, new Date(Date.now()).toISOString());
         recordRisk(accountId, snapshot, !incremental);
       }
       db.$client
-        .prepare("UPDATE risk_state SET revision=? WHERE account=?")
+        .prepare("UPDATE risk_state SET revision=max(coalesce(revision,0)+1,?) WHERE account=?")
         .run(Date.now(), accountId);
       db.update(accounts)
         .set({
-          lastSyncAt: new Date().toISOString(),
+          lastSyncAt: new Date(Date.now()).toISOString(),
           ...(snapshot ? { snapshotJson: JSON.stringify(snapshot) } : {}),
         })
         .where(eq(accounts.id, accountId))
