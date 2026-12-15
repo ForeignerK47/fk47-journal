@@ -19,7 +19,13 @@ import {
   SlidersHorizontal,
   Layers3,
 } from "lucide-react";
-import { liveMilestones, commissionTotals, floors, consistencyGap } from "@/lib/account-rules";
+import {
+  recoveredReset,
+  liveMilestones,
+  commissionTotals,
+  floors,
+  consistencyGap,
+} from "@/lib/account-rules";
 import "./risk.css";
 const models: Record<string, string> = {
   Static: "Static",
@@ -471,7 +477,21 @@ function Account({
     );
   const amount = (x: number) => (c.percentView && initial > 0 ? pct((x * 100) / initial) : cash(x));
   const overall = s && initial > 0 ? s.balance - initial : null;
-  const level = floors(c, initial, a.monitor, today, s?.balance ?? 0);
+  const recovered =
+    !stale &&
+    c.daily &&
+    c.dailyTrail !== "End of day" &&
+    !(c.date === today && c.reference) &&
+    (a.monitor?.day !== today || a.monitor?.base == null)
+      ? recoveredReset(a, clock(c.zone, c.reset).day, today, c.basis !== "Balance")
+      : null;
+  const level = floors(
+    recovered == null ? c : { ...c, date: today, reference: recovered },
+    initial,
+    a.monitor,
+    today,
+    s?.balance ?? 0,
+  );
   const remaining = (limit: number, level: number | null) =>
     limit && level != null && s && !stale
       ? s.equity < level
@@ -1027,7 +1047,11 @@ function Account({
                     c.daily ? amount(c.daily) : "Off",
                     c.daily && level.daily == null
                       ? "Reset balance unavailable"
-                      : [models[c.dailyTrail], remaining(c.daily, level.daily)]
+                      : [
+                          models[c.dailyTrail],
+                          recovered !== null && "Reconstructed reset",
+                          remaining(c.daily, level.daily),
+                        ]
                           .filter(Boolean)
                           .join(" · "),
                   )}

@@ -199,3 +199,109 @@ it("keeps a partial close open, applies fees once and preserves totals on full r
   expect(await send([open, partial, final])).toMatchObject({ inserted: 0 });
   expect(rows()).toEqual(before);
 });
+
+it("requires replay after downtime, publishes missed trades once and supports manual catch-up", async () => {
+  const { saveMt5Binding } = await import("../src/server/mt5-connections");
+  const { GET: risk } = await import("../src/app/api/risk/route");
+  const { POST: manage, GET: connections } = await import("../src/app/api/mt5-connections/route");
+  const { defaults } = await import("../src/lib/risk");
+  const accountId = "offline";
+  db.insert(accounts)
+    .values({
+      id: accountId,
+      kind: "import",
+      name: "Offline",
+      initialBalance: 10000,
+      createdAt: new Date().toISOString(),
+    })
+    .run();
+  const token = saveMt5Binding({ accountId, login: "567", server: "demo", offset: 0 });
+  const now = Date.parse("2026-06-12T16:00:00Z");
+  vi.spyOn(Date, "now").mockReturnValue(now);
+  try {
+    db.$client
+      .prepare("INSERT INTO risk_state(account,config) values(?,?)")
+      .run(accountId, JSON.stringify({ ...defaults, daily: 400 }));
+    const send = (deals: unknown[], balance: number, mode?: string) =>
+      sync(
+        new Request(origin, {
+          method: "POST",
+          headers: { authorization: "Bearer " + token },
+          body: JSON.stringify({
+            ...identity,
+            login: "567",
+            deals,
+            mode,
+            snapshot: { balance, equity: balance, floating: 0, positions: [] },
+          }),
+        }),
+      );
+    const read = async () =>
+      (await (await risk(new Request(origin + "/api/risk?compact=1"))).json()).find(
+        (a: { id: string }) => a.id === accountId,
+      );
+    const version = async () =>
+      (await connections(new Request(origin + "/api/mt5-connections?revision=1"))).text();
+    expect((await send([], 10000, "snapshot")).status).toBe(409);
+    expect((await send([], 10000)).status).toBe(200);
+    const initial = await version();
+    expect((await send([], 10000, "snapshot")).status).toBe(200);
+    expect(await version()).toBe(initial);
+    expect((await send([], 9898, "snapshot")).status).toBe(409);
+    db.$client
+      .prepare("UPDATE accounts SET last_sync_at=? WHERE id=?")
+      .run(new Date(now - 900000).toISOString(), accountId);
+    expect((await send([], 10000, "snapshot")).status).toBe(409);
+    expect((await send([], 9898, "incremental")).status).toBe(409);
+    expect((await read()).s.balance).toBe(10000);
+    const open = {
+      ticket: "701",
+      position: "70",
+      symbol: "ABC",
+      side: "buy",
+      entry: "in",
+      volume: 1,
+      time: now - 120000,
+      price: 120,
+      fee: 1,
+      commissionPaid: 1,
+      profit: 0,
+    };
+    const deals = [
+      open,
+      {
+        ...open,
+        ticket: "702",
+        entry: "out",
+        side: "sell",
+        price: 20,
+        time: now - 60000,
+        profit: -100,
+      },
+    ];
+    expect(await (await send(deals, 9898)).json()).toMatchObject({ inserted: 2 });
+    expect(await version()).not.toBe(initial);
+    expect(await read()).toMatchObject({
+      s: { balance: 9898 },
+      monitor: { cashToday: -102 },
+      trades: [{ netPnl: -102 }],
+    });
+    expect(
+      (
+        await manage(
+          new Request(origin, {
+            method: "POST",
+            headers: { origin, "content-type": "application/json" },
+            body: JSON.stringify({ action: "resync", accountId }),
+          }),
+        )
+      ).status,
+    ).toBe(200);
+    expect((await send([], 9898, "snapshot")).status).toBe(409);
+    expect((await send([open], 9898)).status).toBe(400);
+    expect(await (await send(deals, 9898)).json()).toMatchObject({ inserted: 0 });
+    expect((await read()).trades).toHaveLength(1);
+  } finally {
+    vi.mocked(Date.now).mockRestore();
+  }
+});

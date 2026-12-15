@@ -129,3 +129,19 @@ it("shows Shield penalties without treating a reduced payout split as a hard bre
     ).rows.find((x) => x.label === "Shield violations")?.ok,
   ).toBe(false);
 });
+
+it("recovers a flat ET reset from settled deals without inferring overnight equity", () => {
+  const a = {
+    ...feed,
+    commissions: trades.map((t) => ({ at: t.closedAt, positionId: t.key, paid: 0, cash: 125 })),
+  };
+  const noReset = { ...profile, anchor: null };
+  const daily = (data: Feed) =>
+    objectives(data, noReset, now, false).rows.find((row) => row.label.startsWith("Daily loss"))!
+      .detail;
+  expect(daily(a)).toContain("$24,625.00 floor (reconstructed)");
+  expect(daily({ ...a, s: { ...a.s!, balance: 25600 } })).toContain("Enter the higher");
+  expect(daily({ ...a, trades: [...trades, { ...trades[0]!, closedAt: null }] })).toContain(
+    "Enter the higher",
+  );
+});
