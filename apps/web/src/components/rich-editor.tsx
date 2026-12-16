@@ -1,4 +1,5 @@
 "use client";
+import { useActions } from "@/components/action-dialog";
 import { useImperativeHandle, useRef, useState, type Ref } from "react";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
@@ -80,6 +81,7 @@ export function RichEditor({
   showModeToggle?: boolean;
   editorRef?: Ref<RichEditorHandle>;
 }) {
+  const actions = useActions();
   const ref = useRef<HTMLTextAreaElement>(null),
     [localPreview, setLocalPreview] = useState(() =>
       defaultMode ? defaultMode === "preview" : Boolean(value.trim()),
@@ -230,7 +232,11 @@ export function RichEditor({
               variant="ghost"
               disabled={!value}
               onClick={async () => {
-                const name = prompt("Name this note template");
+                const name = await actions.input(
+                  "Save this note for reuse.",
+                  "Save template",
+                  "Template name",
+                );
                 if (!name) return;
                 try {
                   await postJson("/api/workspace/templates", { name, content: value });

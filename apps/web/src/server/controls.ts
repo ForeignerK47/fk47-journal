@@ -14,6 +14,10 @@ function read(b: Mt5Binding): State {
 function save(b: Mt5Binding, s: State) {
   setSetting(key(b), JSON.stringify(s));
 }
+export function canRetryHistory(b: Mt5Binding) {
+  const s = read(b);
+  return !s.auto && (!s.expires || s.expires < Date.now());
+}
 export function controls(b: Mt5Binding) {
   const s = read(b);
   return {
@@ -116,7 +120,7 @@ export function submit(b: Mt5Binding, a: Action) {
       const live: Snapshot = JSON.parse(row?.s || "null");
       requireValue(
         row && Math.abs(Date.now() - Date.parse(row.atime)) < 5000 && live?.execution === 1,
-        "Connect JournalLabSync 1.201 with Algo Trading enabled.",
+        "Connect JournalLabSync 1.202 with Algo Trading enabled.",
       );
       if (a.kind === "auto") {
         requireValue(
@@ -125,7 +129,7 @@ export function submit(b: Mt5Binding, a: Action) {
             ((a.target ?? 0) > 0 || (a.milestoneLoss ?? 0) > 0) &&
             a.milestoneLoss === JSON.parse(row.config || "{}")?.milestoneLoss &&
             a.target === JSON.parse(row.config || "{}")?.target,
-          "Check JournalLabSync 1.201 and set at least one positive daily limit.",
+          "Check JournalLabSync 1.202 and set at least one positive daily limit.",
         );
         state.auto = true;
       } else {

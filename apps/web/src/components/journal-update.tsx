@@ -1,9 +1,11 @@
 "use client";
+import { useActions } from "@/components/action-dialog";
 import { useApi } from "@/lib/use-api";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "./ui/button";
 type Version = { current: string | null; latest: string; available: boolean; supported: boolean };
 export function JournalUpdate() {
+  const actions = useActions();
   const { data: build } = useApi<{ label: string }>("/api/journal-update?local=1");
   const [version, setVersion] = useState<Version | null>(null);
   const [message, setMessage] = useState("");
@@ -62,9 +64,9 @@ export function JournalUpdate() {
         <Button
           size="sm"
           disabled={busy}
-          onClick={() => {
+          onClick={async () => {
             if (
-              window.confirm(
+              await actions.confirm(
                 "Install the stable update? The journal will stop temporarily and retain your original installation.",
               )
             )

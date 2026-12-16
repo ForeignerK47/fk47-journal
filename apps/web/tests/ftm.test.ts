@@ -5,6 +5,7 @@ import {
   objectives,
   session,
   limits,
+  firmFloors,
   stages,
   type ObjectiveInput,
 } from "../src/lib/ftm";
@@ -144,4 +145,85 @@ it("recovers a flat ET reset from settled deals without inferring overnight equi
   expect(daily({ ...a, trades: [...trades, { ...trades[0]!, closedAt: null }] })).toContain(
     "Enter the higher",
   );
+});
+
+it.each([
+  ["nitro", 25600, 25000, 600],
+  ["nitro", 26200, 25200, 1000],
+  ["instant", 25600, 25000, 600],
+  ["instant", 26200, 25450, 750],
+] as const)("applies the locked %s limit at reset %s", (plan, anchor, expected, left) => {
+  const data = { ...feed, s: { ...feed.s!, balance: anchor, equity: anchor } };
+  const result = objectives(
+    data,
+    {
+      ...profile,
+      program: plan === "nitro" ? "funded" : "instant_funded",
+      high: 26500,
+      low: anchor === 25600 ? 24950 : anchor,
+      anchor,
+      profile: { ...blankProfile, plan },
+    },
+    now,
+    false,
+  );
+  const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+  const daily = result.rows.find((x) => x.label.startsWith("Daily loss"))!;
+  expect(daily.detail).toContain(money.format(expected) + " floor");
+  expect(daily.detail).toContain(money.format(left) + " left");
+  expect(daily.ok).toBe(true);
+  expect(result.rows.find((x) => x.label.startsWith("Trailing"))?.detail).toContain(
+    "$25,000.00 floor (locked)",
+  );
+});
+
+it("covers every FTM plan and phase including pre-lock trailing and static limits", () => {
+  for (const plan of ["plus", "addon", "nitro", "instant", "standard", "pro"] as const) {
+    for (const stage of stages(plan)) {
+      const rule = limits(plan, stage);
+      const instant = stage === "instant_funded",
+        two = plan === "plus" || plan === "addon";
+      const overall = {
+        plus: 22500,
+        addon: 22500,
+        nitro: 25000,
+        instant: 25000,
+        standard: 25750,
+        pro: 26250,
+      }[plan];
+      expect(firmFloors(rule, 25000, 27000, 23000)).toMatchObject({ overall, daily: overall });
+      expect(firmFloors(rule, 25000, 27000, 28000).daily).toBe(instant ? 27250 : 27000);
+      expect(firmFloors(rule, 25000, 27000, null).daily).toBeNull();
+      if (rule.lock)
+        expect(firmFloors(rule, 25000, 26499, 25500)).toMatchObject({
+          overall: 24999,
+          daily: 24999,
+          locked: false,
+        });
+      expect(rule.days).toBe(rule.funded ? 5 : two ? 3 : 0);
+      expect(rule.profit).toBe(rule.funded ? 1 : stage === "verification" ? 5 : two ? 8 : 10);
+      expect(rule.consistency).toBe(two ? 0 : instant ? 15 : rule.funded ? 45 : 50);
+    }
+  }
+});
+it("retains a peak reached offline even after realized losses, and checks equity at the boundary", () => {
+  const data = {
+    ...feed,
+    commissions: [
+      { at: trades[0]!.closedAt, positionId: "1", cash: 1500, paid: 0 },
+      { at: trades[1]!.closedAt, positionId: "2", cash: -900, paid: 0 },
+    ],
+    s: { ...feed.s!, balance: 25600, equity: 25000 },
+  };
+  const result = objectives(
+    data,
+    { ...profile, anchor: 25600, profile: { ...blankProfile, plan: "nitro" } },
+    now,
+    false,
+  );
+  expect(result.rows.find((r) => r.label.startsWith("Daily loss"))).toMatchObject({
+    ok: false,
+    detail: "$25,000.00 floor (overall limit) · limit reached",
+  });
+  expect(result.ready).toBe(false);
 });

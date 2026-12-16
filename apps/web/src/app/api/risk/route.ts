@@ -88,7 +88,7 @@ export const GET = handler((req: Request) => {
                     .prepare(
                       `select executed_at as at,substr(json_extract(import_metadata_json,'$.group'),8) as positionId,
               json_extract(import_metadata_json,'$.commissionPaid') as paid,coalesce(json_extract(import_metadata_json,'$.reportedGrossPnl'),0)-fee as cash from executions
-              where account_id=? and source='sync' and json_valid(import_metadata_json) and json_extract(import_metadata_json,'$.group') like 'mt5-ea:%'`,
+              where account_id=? and source='sync' and json_valid(import_metadata_json) and json_extract(import_metadata_json,'$.group') like 'mt5-ea:%' order by executed_at, json_extract(import_metadata_json,'$.order')`,
                     )
                     .all(id) as Feed["commissions"]),
             monitor: JSON.parse(state?.monitor || "null"),

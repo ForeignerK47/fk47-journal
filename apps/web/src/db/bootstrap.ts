@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS risk_log (
  start_balance REAL NOT NULL, start_equity REAL NOT NULL, margin REAL, risk REAL, gap INTEGER NOT NULL, quotes TEXT NOT NULL,
  PRIMARY KEY(account, minute)
 );
+CREATE TABLE IF NOT EXISTS mt5_history_requests (account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS risk_state (
  account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
  config TEXT, monitor TEXT, revision INTEGER, full_sync INTEGER, positions TEXT, events TEXT

@@ -1,5 +1,7 @@
 # The Journal Lab — MT5 Expert Advisor setup
 
+Opening Dashboard requests complete history for every active MT5 connection. JournalLabSync 1.202 accepts this request during a normal heartbeat and schedules a full replay on the next timer cycle. With version 1.201 and auto-close enabled or a command outstanding, the journal waits for a regular full sync to avoid interrupting the session. Update the EA to 1.202 for immediate requests. After twelve seconds, Dashboard shows saved data with a warning and keeps checking.
+
 Version 1.201 reports commissions separately from total costs. To upgrade, replace the EA source, compile with F7 and reload one instance with the existing token. The first full history sync adds commissions to matching deals. Use SyncSeconds = 1 for the default heartbeat. Existing installations may retain older inputs. See the [risk guide](../../docs/risk-management.md).
 
 Do not use on a funded account until CI passes, the EA compiles, demo reconciliation succeeds and your prop firm permits automated trading.
@@ -42,7 +44,7 @@ Remove **both** old EAs before attaching the new JournalLabSync once. The update
 
 ## Catching up after downtime
 
-Keep MT5 connected with JournalLabSync 1.201 running. After a journal restart or a gap of more than 30 seconds, the journal requests full history before accepting further partial updates. If a heartbeat arrives first, a single HTTP 409 in Experts followed by a full retry about five seconds later is expected. Existing trades are matched by ticket.
+Keep MT5 connected with JournalLabSync 1.202 running. After a journal restart or a gap of more than 30 seconds, the journal requests full history before accepting further partial updates. If a heartbeat arrives first, a single HTTP 409 in Experts followed by a full retry about five seconds later is expected. Existing trades are matched by ticket.
 
 In Accounts, check **Last full history sync**. Choose **Sync full history** to request another pass without changing your token. Wait for the timestamp to advance. If it stays pending, check Experts and compare MT5 History with the journal before relying on totals. Never clear trades to force a refresh.
 

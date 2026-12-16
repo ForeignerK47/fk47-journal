@@ -1,5 +1,5 @@
 #property strict
-#property version "1.201"
+#property version "1.202"
 #property description "The Journal Lab - MT5 synchronization and position management"
 #include <Trade/Trade.mqh>
 CTrade trade;
@@ -192,8 +192,10 @@ void Sync()
  if(n<=0)return;
  ArrayResize(data,n-1);
  ResetLastError();
- int status=WebRequest("POST",JournalUrl,"Content-Type: application/json\r\nAuthorization: Bearer "+SyncToken+"\r\n",5000,data,response,headers);
- if(status==200){if(key!=TargetKey() || GetTickCount64()-nowMs>4000){validUntil=0;return;} string lower=headers;StringToLower(lower);if(StringFind(lower,"x-journal-command:")>=0)ShareSession(headers);else validUntil=0;if(full || delta){dirty=false;watermark=nextWatermark;}if(full){forceFull=false;last=TimeLocal();}if(failed || full || count>0)Print("Journal sync OK: ",count," deals");failed=false;Commands(headers);}
+ int status=WebRequest("POST",JournalUrl,"Content-Type: application/json\r\nX-Journal-History: pull\r\nAuthorization: Bearer "+SyncToken+"\r\n",5000,data,response,headers);
+ if(status==200){if(key!=TargetKey() || GetTickCount64()-nowMs>4000){validUntil=0;return;} string lower=headers;StringToLower(lower);if(StringFind(lower,"x-journal-command:")>=0)ShareSession(headers);else validUntil=0;if(full || delta){dirty=false;watermark=nextWatermark;}if(full){forceFull=false;last=TimeLocal();}if(failed || full || count>0)Print("Journal sync OK: ",count," deals");failed=false;
+  if(StringFind(lower,"x-journal-history:")>=0){forceFull=true;dirty=true;nextSend=0;}
+  Commands(headers);}
  else {validUntil=0;retry=GetTickCount64()+5000;dirty=true;forceFull=true;if(!failed || TimeLocal()-lastError>=60){Print("Journal sync failed: HTTP ",status," MT5 error ",GetLastError());lastError=TimeLocal();}failed=true;}
 }
 

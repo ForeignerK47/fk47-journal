@@ -1,4 +1,5 @@
 "use client";
+import { useActions } from "@/components/action-dialog";
 
 import { Suspense, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
@@ -28,6 +29,7 @@ export default function PlaybooksPage() {
 }
 
 function Playbooks() {
+  const actions = useActions();
   const { data, refresh } = useApi<{ playbooks: Playbook[] }>("/api/playbooks");
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -82,7 +84,7 @@ function Playbooks() {
                   className="h-7 w-7 text-muted-foreground hover:text-destructive"
                   onClick={async () => {
                     if (
-                      confirm(
+                      await actions.confirm(
                         `Delete "${playbook.name}"? Trades keep their data, just lose the link.`,
                       )
                     ) {

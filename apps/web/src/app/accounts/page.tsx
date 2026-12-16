@@ -1,4 +1,5 @@
 "use client";
+import { useActions } from "@/components/action-dialog";
 
 import { Suspense, useState } from "react";
 import { Archive, ArchiveRestore, Plus, RefreshCw, Trash2 } from "lucide-react";
@@ -54,6 +55,7 @@ export default function AccountsPage() {
 }
 
 function Accounts() {
+  const actions = useActions();
   const { data, refresh } = useApi<{ accounts: AccountRow[] }>("/api/accounts");
   const { data: prop, refresh: reload, error: propError } = useApi<PropData>("/api/prop-firms");
   const [modal, open] = useState<PropModal | null>(null);
@@ -79,11 +81,11 @@ function Accounts() {
         sync: { inserted: number; skipped: number; skippedReasons: string[] };
       }>(id, { action: "sync" });
       if (outcome.skipped > 0)
-        alert(
+        await actions.info(
           `Sync finished with ${outcome.inserted} new fills. ${outcome.skipped} broker record(s) were skipped: ${outcome.skippedReasons.join(" ")}`,
         );
     } catch (error) {
-      alert(error instanceof Error ? error.message : "Sync failed");
+      await actions.info(error instanceof Error ? error.message : "Sync failed");
     } finally {
       setSyncing(null);
     }
@@ -184,17 +186,19 @@ function Accounts() {
                   title="Delete journal account permanently"
                   aria-label="Delete journal account permanently"
                   onClick={async () => {
-                    const confirm = prompt(
+                    const confirm = await actions.input(
                       "Permanently delete all journal trades, trade attachments, history and MT5 access? Prop records and backups stay. This does not close broker positions. Type " +
                         account.name +
                         " to confirm.",
+                      "Permanent deletion",
+                      "Account name",
                     );
                     if (confirm !== account.name) return;
                     try {
                       await postJson(`/api/accounts/${account.id}`, { confirm }, "DELETE");
                       update();
                     } catch (e) {
-                      alert((e as Error).message);
+                      await actions.info((e as Error).message);
                     }
                   }}
                 >
@@ -373,7 +377,11 @@ function Accounts() {
                   variant="outline"
                   size="sm"
                   onClick={async () => {
-                    if (confirm(`Clear ALL trades from "${account.name}"? The account stays.`)) {
+                    if (
+                      await actions.confirm(
+                        `Clear ALL trades from "${account.name}"? The account stays.`,
+                      )
+                    ) {
                       await action(account.id, { action: "clear" });
                     }
                   }}
@@ -385,8 +393,9 @@ function Accounts() {
                   size="sm"
                   onClick={async () => {
                     const others = data.accounts.filter((candidate) => candidate.id !== account.id);
-                    if (others.length === 0) return alert("No other account to transfer into.");
-                    const target = prompt(
+                    if (others.length === 0)
+                      return await actions.info("No other account to transfer into.");
+                    const target = await actions.input(
                       `Transfer all data into which account?\n${others.map((candidate, index) => `${index + 1}. ${candidate.name}`).join("\n")}\n\nEnter a number:`,
                     );
                     const chosen = others[Number(target) - 1];
@@ -394,7 +403,9 @@ function Accounts() {
                       try {
                         await action(account.id, { action: "transfer", toAccountId: chosen.id });
                       } catch (error) {
-                        alert(error instanceof Error ? error.message : "Transfer failed");
+                        await actions.info(
+                          error instanceof Error ? error.message : "Transfer failed",
+                        );
                       }
                     }
                   }}

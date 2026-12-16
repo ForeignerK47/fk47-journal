@@ -1,6 +1,6 @@
 # Risk management
 
-Choose a connected MT5 account in **Risk management**. Keep the journal and terminal running. The [unified EA](../bridges/mt5/README.md) version 1.201 supplies current prices, floating P&L and projected trade results. Older versions can leave fields blank.
+Choose a connected MT5 account in **Risk management**. Keep the journal and terminal running. The [unified EA](../bridges/mt5/README.md) version 1.202 supplies current prices, floating P&L and projected trade results. Older versions can leave fields blank.
 
 For phase and payout tracking, [link the account and choose its FTM plan](prop-firms.md#linked-trading-accounts).
 
@@ -12,7 +12,7 @@ Each position shows its symbol, lots, entry and current prices, TP, SL, projecte
 
 ### Commissions paid
 
-Compile JournalLabSync 1.201 and reload it with your existing connection token. The first full sync fills in the breakdown on matching historical deals. Today adds commission charges on buy and sell executions within the trading day, including entries still open. Each open position shows all recorded commission charges for its MT5 position identifier, including partial exits and earlier days. These totals can differ.
+Compile JournalLabSync 1.202 and reload it with your existing connection token. The first full sync fills in the breakdown on matching historical deals. Today adds commission charges on buy and sell executions within the trading day, including entries still open. Each open position shows all recorded commission charges for its MT5 position identifier, including partial exits and earlier days. These totals can differ.
 
 Only charges from `DEAL_COMMISSION` count. Swaps, other fees, rebates and standalone account adjustments are excluded. The display does not subtract commissions again from net P&L. A dash indicates missing deal data. Verify against the broker history.
 
@@ -44,8 +44,12 @@ Save rules separately for each account. Calculations depend on synchronized hist
 
 ## Position actions
 
-Use JournalLabSync 1.201. Under Today → gear, check auto-close and save to apply both daily limits. This starts off after the upgrade. Verify trading permissions in MT5. The dot indicates the saved setting. Wait for MT5 confirmation before relying on it.
+Use JournalLabSync 1.202. Under Today → gear, check auto-close and save to apply both daily limits. Check the saved state after upgrading. Verify trading permissions in MT5. The dot indicates the saved setting. Wait for MT5 confirmation before relying on it.
 
 Select two or more positions in one symbol and direction to enter a combined TP or SL in account currency. Enter positive magnitudes. Blank leaves a level unchanged. Shared prices reflect lot-weighted entries, tick values and paid commissions. BE moves a single stop to cover paid commissions if market price permits. For partially closed positions these calculations use the remaining volume and all recorded commissions on that identifier, excluding realized results. Tick rounding, currency conversion, swap, future charges and slippage can change actual results. Check MT5 for individual rejections.
 
 Signed distances use conventional FX pips (ten points for three or five decimals) and the minimum tick for other instruments. Short IDs show only the final two digits. Verify full identifiers in the confirmation.
+
+## Selecting positions
+
+Choose **Select all** to include all open positions in the selected account. Select one or more positions in the same symbol to reveal **Select all** for that symbol when more matches exist. New positions stay unselected. Changed or closed positions drop out. Actions accept up to 30 positions at once. Check the selection, enter values in the dialog and choose **Review**. Cancel to return to the editor or confirm to send the request. Check the resulting positions in MT5.

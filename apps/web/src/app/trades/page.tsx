@@ -1,4 +1,5 @@
 "use client";
+import { useActions } from "@/components/action-dialog";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -71,6 +72,7 @@ export default function TradesPage() {
 }
 
 function Trades() {
+  const actions = useActions();
   const { query } = useFilters();
   const { data, error, refresh } = useApi<{
     trades: TradeRow[];
@@ -404,9 +406,9 @@ function Trades() {
               <Button
                 variant="destructive"
                 size="sm"
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    confirm(
+                    await actions.confirm(
                       `Delete ${selectedKeys.length} trades and their executions? This cannot be undone.`,
                     )
                   )

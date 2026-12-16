@@ -1,4 +1,5 @@
 "use client";
+import { useActions } from "@/components/action-dialog";
 import { HoverHint } from "./ui/tooltip";
 import { useRef, useState } from "react";
 import { Paperclip, Trash2 } from "lucide-react";
@@ -11,6 +12,7 @@ export function Attachments({
   type: "trade" | "day" | "note" | "missed" | "prop-account" | "prop-entry";
   id: string;
 }) {
+  const actions = useActions();
   const { data, error, refresh } = useApi<{
     attachments: { id: string; name: string; mime: string; size: number }[];
   }>(`/api/attachments?type=${type}&id=${encodeURIComponent(id)}`);
@@ -96,7 +98,7 @@ export function Attachments({
                 className="h-6 w-6"
                 aria-label={`Remove ${a.name}`}
                 onClick={async () => {
-                  if (!confirm(`Remove ${a.name}?`)) return;
+                  if (!(await actions.confirm(`Remove ${a.name}?`))) return;
                   try {
                     await postJson(`/api/attachments/${a.id}`, undefined, "DELETE");
                     refresh();

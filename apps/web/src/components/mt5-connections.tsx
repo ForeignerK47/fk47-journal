@@ -1,4 +1,5 @@
 "use client";
+import { useActions } from "@/components/action-dialog";
 import { fmtSyncTime } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import { postJson, useApi } from "@/lib/use-api";
@@ -15,6 +16,7 @@ type Connection = {
   levels?: { id: string; symbol: string; sl: number; tp: number; observedAt: string }[];
 };
 export function Mt5Connections({ onChange }: { onChange: () => void }) {
+  const actions = useActions();
   const {
     data,
     refresh,
@@ -165,8 +167,8 @@ export function Mt5Connections({ onChange }: { onChange: () => void }) {
           <Button
             variant="outline"
             disabled={busy}
-            onClick={() => {
-              if (confirm("Replace the EA token?"))
+            onClick={async () => {
+              if (await actions.confirm("Replace the EA token?"))
                 void act({ action: "rotate", accountId: c.accountId });
             }}
           >
@@ -175,8 +177,8 @@ export function Mt5Connections({ onChange }: { onChange: () => void }) {
           <Button
             variant="outline"
             disabled={busy}
-            onClick={() => {
-              if (confirm("Disconnect MT5? Saved trades remain."))
+            onClick={async () => {
+              if (await actions.confirm("Disconnect MT5? Saved trades remain."))
                 void act({ action: "revoke", accountId: c.accountId });
             }}
           >

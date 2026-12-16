@@ -52,6 +52,18 @@ export function limits(plan: Plan, program: string) {
     lock: plan === "nitro" || plan === "instant",
   };
 }
+export function firmFloors(
+  r: ReturnType<typeof limits>,
+  size: number,
+  high: number,
+  reset: number | null,
+) {
+  const distance = (size * r.total) / 100;
+  const locked = r.lock && high >= size + distance - 1e-8;
+  const overall = r.two ? size - distance : locked ? size : Math.max(size, high) - distance;
+  const raw = reset == null ? null : reset - (size * r.daily) / 100;
+  return { overall, locked, raw, daily: raw == null ? null : Math.max(raw, overall) };
+}
 export type ObjectiveInput = Pick<
   PropAccount,
   "name" | "firm" | "currency" | "program" | "openedOn"
@@ -102,11 +114,19 @@ export function objectives(a: Feed, p: ObjectiveInput, now: number, stale: boole
     daily.set(closed, (daily.get(closed) ?? 0) + (r.funded && voided ? 0 : t.netPnl));
   }
   // Broker deal cash books entry commissions on the day paid. Exclude short winners once.
+  // Cash rows arrive in broker execution order. Use the reconstructed peak only
+  // when the entire ledger reconciles and there has been no withdrawal.
+  let running = size,
+    peak = size;
   if (a.commissions?.length) {
     daily.clear();
     for (const t of a.commissions) {
       const d = day(t.at);
-      if (d >= start && d <= today) daily.set(d, (daily.get(d) ?? 0) + (t.cash ?? 0));
+      if (d >= start && d <= today) {
+        daily.set(d, (daily.get(d) ?? 0) + (t.cash ?? 0));
+        running += t.cash ?? NaN;
+        peak = Math.max(peak, running);
+      }
     }
     if (r.funded && fast)
       for (const t of a.trades) {
@@ -219,13 +239,31 @@ export function objectives(a: Feed, p: ObjectiveInput, now: number, stale: boole
     a.currency === p.currency
       ? recoveredReset(a, date.day, date.day(now), true)
       : null);
-  const high = Math.max(size, p.high, f.peak, balance ?? 0);
-  if (!r.two && !f.peak && p.openedOn < today && p.high === size && net > 0 && start !== today)
+  const reconciled =
+    live &&
+    a.full &&
+    !p.paidOn &&
+    !f.cycle &&
+    a.initial === size &&
+    a.currency === p.currency &&
+    Math.abs(running - balance) < 0.005 &&
+    !!a.commissions?.length;
+  const high = Math.max(size, p.high, f.peak, balance ?? 0, reconciled ? peak : 0);
+  const { overall, locked, raw, daily: effective } = firmFloors(r, size, high, base);
+  if (
+    !r.two &&
+    !locked &&
+    !reconciled &&
+    !f.peak &&
+    p.openedOn < today &&
+    p.high === size &&
+    net > 0 &&
+    start !== today
+  )
     check("Balance peak", "Confirm prior high in Accounts if earlier sessions are missing", null);
-  const floor = r.two
-    ? size * 0.9
-    : Math.min(r.lock ? size : Infinity, high - (size * r.total) / 100);
-  function loss(label: string, threshold: number | null, low: number | null) {
+  // Never compare a morning low with a trailing floor raised later in the day.
+  // Historical breaches use the level in force at the time of the observation.
+  function loss(label: string, threshold: number | null, pastTouch: boolean, note: string) {
     if (threshold == null || current == null)
       return check(
         label,
@@ -234,23 +272,31 @@ export function objectives(a: Feed, p: ObjectiveInput, now: number, stale: boole
           : "Waiting for MT5",
         null,
       );
-    const touched = Math.min(current, low ?? Infinity) <= threshold;
+    const touched = pastTouch || current <= threshold + 1e-8;
     check(
       label,
       cash(threshold) +
-        (label.startsWith("Daily") && observed == null
-          ? " floor (reconstructed) · "
-          : " floor · ") +
+        " floor" +
+        note +
+        " · " +
         (touched ? "limit reached" : cash(current - threshold) + " left"),
       !touched,
     );
   }
+  const overallTouch = p.breach?.startsWith("Overall loss") ?? false;
+  const dailyTouch = raw != null && p.session === today && p.low != null && p.low <= raw;
   loss(
     "Daily loss · " + r.daily + "%",
-    base == null ? null : base - (size * r.daily) / 100,
-    p.session === today ? p.low : null,
+    effective,
+    dailyTouch || p.breach === "Overall loss · " + today,
+    raw != null && raw < overall ? " (overall limit)" : observed == null ? " (reconstructed)" : "",
   );
-  loss((r.two ? "Static" : "Trailing") + " loss · " + r.total + "%", floor, null);
+  loss(
+    (r.two ? "Static" : "Trailing") + " loss · " + r.total + "%",
+    overall,
+    overallTouch,
+    locked ? " (locked)" : "",
+  );
   if (r.shield) {
     if (!r.funded && f.shieldCount >= 2)
       check("Shield violations", "Second confirmed violation fails the evaluation", false);
