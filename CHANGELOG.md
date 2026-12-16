@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [The Journal Lab v1.3.0](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.3.0) — 2026-12-16
+
+- Request full trade history from each connected MT5 account when Dashboard opens or connectivity returns. Show saved results with a warning while a slow sync completes.
+- Select all open positions or expand a selection by symbol. Review changes in the journal before submitting them.
+- Apply the higher of the daily and overall drawdown floors for Funded Trader Markets. Reconstruct missed balance peaks when deal history reconciles.
+- Upgrade to JournalLabSync 1.202 for history requests during regular EA updates.
+
 ## [The Journal Lab v1.2.1](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.2.1) — 2026-12-15
 
 - Request full MT5 history after a restart, a sync gap or an unexplained balance or position change. Accounts shows the last full sync and offers **Sync full history**.
