@@ -1,4 +1,5 @@
 "use client";
+import { useActions } from "@/components/action-dialog";
 import { OptionSelect } from "@/components/ui/option-select";
 
 import { Suspense, useRef, useState } from "react";
@@ -353,6 +354,7 @@ function Notebook() {
 }
 
 function NoteEditor({ note, onChanged }: { note: NoteRow; onChanged: () => void }) {
+  const actions = useActions();
   const [title, setTitle] = useState(note.title);
   const [content, setContent] = useState(note.content);
   const [mode, setMode] = useState<"edit" | "preview">(note.content.trim() ? "preview" : "edit");
@@ -398,7 +400,7 @@ function NoteEditor({ note, onChanged }: { note: NoteRow; onChanged: () => void 
             size="sm"
             className="text-destructive"
             onClick={async () => {
-              if (confirm("Delete this note?")) {
+              if (await actions.confirm("Delete this note?")) {
                 await postJson(`/api/notes/${note.id}`, undefined, "DELETE");
                 onChanged();
               }

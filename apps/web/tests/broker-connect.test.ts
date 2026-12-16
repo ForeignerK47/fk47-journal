@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { ActionDialogs } from "../src/components/action-dialog";
 import { listBrokers } from "@luxalgo/broker-sdk";
 
 const state = vi.hoisted(() => ({
@@ -71,7 +72,9 @@ beforeEach(async () => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  await act(async () => root.render(createElement(ImportPage)));
+  await act(async () =>
+    root.render(createElement(ActionDialogs, { children: createElement(ImportPage) })),
+  );
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -161,7 +164,11 @@ it("shows the effective IBKR timezone, reports skipped fills and surfaces connec
     sync: { skipped: 2, skippedReasons: ["Ambiguous daylight-saving times"] },
   });
   await act(async () => connectButton().click());
-  expect(alert).toHaveBeenCalledWith(expect.stringContaining("2 broker record(s) were skipped"));
+  expect(alert).not.toHaveBeenCalled();
+  const dialog = document.querySelector('[role="dialog"]')!;
+  expect(dialog.textContent).toContain("2 broker record(s) were skipped");
+  expect(state.push).not.toHaveBeenCalled();
+  await act(async () => dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
   expect(state.push).toHaveBeenCalledWith("/?accounts=corrected");
 });
 it("blocks IBKR connection when its effective timezone cannot be loaded", async () => {

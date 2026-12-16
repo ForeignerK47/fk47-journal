@@ -1,3 +1,4 @@
+import { ActionDialogs } from "@/components/action-dialog";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
@@ -43,7 +44,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Suspense>
             <ThemeProvider>
               <PrivacyProvider>
-                <Shell>{children}</Shell>
+                <ActionDialogs>
+                  <Shell>{children}</Shell>
+                </ActionDialogs>
               </PrivacyProvider>
             </ThemeProvider>
           </Suspense>

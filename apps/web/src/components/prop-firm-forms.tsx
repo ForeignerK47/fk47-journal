@@ -1,4 +1,5 @@
 "use client";
+import { useActions } from "@/components/action-dialog";
 import { useState, type ReactNode } from "react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -60,6 +61,7 @@ export function DeleteProp({
   refresh: () => void;
   disabled?: boolean;
 }) {
+  const actions = useActions();
   return (
     <Button
       size="sm"
@@ -67,10 +69,12 @@ export function DeleteProp({
       className="text-destructive hover:bg-destructive/10 hover:text-destructive"
       disabled={disabled}
       onClick={async () => {
-        const confirm = prompt(
+        const confirm = await actions.input(
           "Permanently delete this prop record, expenses, refunds, payouts, receipts, attachments and change history? Linked journal trades stay. Type " +
             account.name +
             " to confirm.",
+          "Permanent deletion",
+          "Account name",
         );
         if (confirm !== account.name) return;
         try {
@@ -82,7 +86,7 @@ export function DeleteProp({
           });
           refresh();
         } catch (e) {
-          alert((e as Error).message);
+          await actions.info((e as Error).message);
         }
       }}
     >
@@ -510,7 +514,11 @@ function AccountForm({
           <p>
             {rule.profit}% {rule.funded ? "minimum profit" : "target"} · {rule.daily}% daily loss ·{" "}
             {rule.total}% {rule.two ? "static" : "trailing"} loss
-            {rule.lock ? " (locks at starting balance)" : ""}
+            {rule.lock ? " (locks at starting balance after +" + rule.total + "%)" : ""}
+          </p>
+          <p className="text-muted-foreground">
+            The higher of the daily and overall floors applies. Daily loss uses the higher balance
+            or equity at the 5 pm New York reset.
           </p>
           <p>
             {rule.days

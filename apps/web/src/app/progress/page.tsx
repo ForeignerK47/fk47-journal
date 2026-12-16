@@ -1,4 +1,5 @@
 "use client";
+import { useActions } from "@/components/action-dialog";
 import { DatePicker } from "@/components/ui/date-picker";
 import { OptionSelect } from "@/components/ui/option-select";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -22,6 +23,7 @@ export default function ProgressPage() {
   );
 }
 function Progress() {
+  const actions = useActions();
   const { data, error, refresh } = useApi<{
     rules: Routine[];
     checks: RoutineCheck[];
@@ -143,8 +145,12 @@ function Progress() {
                       {!r.archivedAt && (
                         <button
                           className="text-xs text-muted-foreground underline"
-                          onClick={() => {
-                            if (confirm(`Archive “${r.title}”? Previous days are preserved.`))
+                          onClick={async () => {
+                            if (
+                              await actions.confirm(
+                                `Archive “${r.title}”? Previous days are preserved.`,
+                              )
+                            )
                               void act({ id: r.id }, "DELETE");
                           }}
                         >

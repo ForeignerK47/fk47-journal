@@ -625,9 +625,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     padding-inline: 16px;
   }
-  .risk .bulk-actions .clear-selection:nth-child(3) {
-    grid-column: 1/-1;
-  }
   .risk .bulk-actions button:not(.grip),
   .risk form.trade-tools button:not(.grip),
   .risk .inline-actions button:not(.grip) {
@@ -644,5 +641,42 @@
   .risk form.trade-tools input {
     min-height: 44px;
     font-size: 16px;
+  }
+}
+
+.position-editor {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.position-editor label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.position-editor :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  background: var(--background);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 16px;
+}
+.position-editor small:not([role="alert"]) {
+  color: var(--muted-foreground);
+}
+.risk .bulk-actions .symbol-select {
+  overflow-wrap: anywhere;
+  color: var(--primary);
+}
+@container (max-width:560px) {
+  .risk .bulk-actions .symbol-select,
+  .risk .bulk-actions:not(:has(.symbol-select)) button:last-child:nth-child(odd),
+  .risk .bulk-actions .symbol-select ~ button:last-child:nth-child(even) {
+    grid-column: 1/-1;
   }
 }

@@ -6,7 +6,26 @@ import { accounts, db } from "@/db";
 import { handler, ok, requireValue } from "@/server/api";
 
 import { mt5Bindings, saveMt5Binding, revokeMt5Binding } from "@/server/mt5-connections";
+function dashboardHistory(enqueue: boolean) {
+  return db.$client.transaction(() => {
+    const active = db.$client.prepare(
+      "SELECT id FROM accounts WHERE id=? AND archived_at IS NULL AND kind='import'",
+    );
+    const add = db.$client.prepare(
+      "INSERT OR IGNORE INTO mt5_history_requests(account) VALUES (?)",
+    );
+    const waiting = db.$client.prepare("SELECT 1 FROM mt5_history_requests WHERE account=?");
+    let pending = 0;
+    for (const { accountId } of mt5Bindings()) {
+      if (!active.get(accountId)) continue;
+      if (enqueue) add.run(accountId);
+      if (waiting.get(accountId)) pending++;
+    }
+    return ok({ pending });
+  })();
+}
 export const GET = handler((request: Request) => {
+  if (new URL(request.url).searchParams.has("history")) return dashboardHistory(false);
   if (request && new URL(request.url).searchParams.has("revision")) {
     return ok(
       db.$client
@@ -51,6 +70,7 @@ export const POST = handler(async (request: Request) => {
   );
   const b = await request.json().catch(() => null);
   requireValue(b && typeof b === "object", "Invalid connection details.");
+  if (b.action === "dashboard-history") return dashboardHistory(true);
   if (b.action === "revoke") {
     requireValue(typeof b.accountId === "string", "Account required.");
     revokeMt5Binding(b.accountId);

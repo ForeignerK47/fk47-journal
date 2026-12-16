@@ -305,3 +305,61 @@ it("requires replay after downtime, publishes missed trades once and supports ma
     vi.mocked(Date.now).mockRestore();
   }
 });
+
+it("queues Dashboard history once per active account and clears it only on a committed full replay", async () => {
+  const { GET: status } = await import("../src/app/api/mt5-connections/route");
+  const { saveMt5Binding } = await import("../src/server/mt5-connections");
+  db.$client.prepare("update accounts set archived_at='archived'").run();
+  const request = () =>
+    create(
+      new Request(origin, {
+        method: "POST",
+        headers: { origin, "content-type": "application/json" },
+        body: JSON.stringify({ action: "dashboard-history" }),
+      }),
+    );
+  const pending = async () =>
+    (await (await status(new Request(origin + "?history=1"))).json()).pending;
+  expect(await (await request()).json()).toEqual({ pending: 0 });
+  const accountId = "dashboard";
+  db.insert(accounts)
+    .values({
+      id: accountId,
+      name: "dashboard",
+      kind: "import",
+      createdAt: new Date().toISOString(),
+    })
+    .run();
+  const token = saveMt5Binding({ accountId, login: "654", server: "demo", offset: 0 });
+  const send = (mode?: string, modern = true, deals: unknown[] = []) =>
+    sync(
+      new Request(origin, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + token,
+          ...(modern ? { "X-Journal-History": "pull" } : {}),
+        },
+        body: JSON.stringify({
+          ...identity,
+          login: "654",
+          mode,
+          deals,
+          snapshot: { balance: 100, equity: 100, positions: [] },
+        }),
+      }),
+    );
+  expect((await send()).status).toBe(200);
+  await request();
+  await request();
+  expect(await pending()).toBe(1);
+  expect((await send("snapshot", false)).status).toBe(409);
+  const heartbeat = await send("snapshot");
+  expect(heartbeat.status).toBe(200);
+  expect(heartbeat.headers.get("x-journal-history")).toBe("full");
+  expect((await send("incremental")).headers.get("x-journal-history")).toBe("full");
+  expect((await send(undefined, true, [{}])).status).toBe(400);
+  expect(await pending()).toBe(1);
+  expect((await send()).status).toBe(200);
+  expect(await pending()).toBe(0);
+  expect((await send("snapshot")).headers.has("x-journal-history")).toBe(false);
+});

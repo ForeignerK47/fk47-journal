@@ -1,4 +1,5 @@
 "use client";
+import { useActions } from "@/components/action-dialog";
 
 import { Suspense, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -126,6 +127,7 @@ function ImportView() {
 }
 
 function FileImport() {
+  const actions = useActions();
   const router = useRouter();
   const [accountId, setAccountId] = useState("");
   const [reviewOptions, setReviewOptions] = useState<ImportReviewOptions>({});
@@ -329,7 +331,7 @@ function FileImport() {
         result.skipped && result.skipped > 0
           ? ` ${result.skipped} invalid rows were skipped: ${(result.warnings ?? []).at(-1) ?? ""}`
           : "";
-      alert(
+      await actions.info(
         `Imported ${result.inserted} executions (${result.duplicates} duplicates skipped, ${result.corrected ?? 0} fee corrections).${skippedNote}`,
       );
       router.push(`/?accounts=${encodeURIComponent(accountId)}`);
@@ -709,6 +711,7 @@ function FileImport() {
 }
 
 function BrokerConnect() {
+  const actions = useActions();
   const router = useRouter();
   const { data } = useApi<{ brokers: BrokerInfo[] }>("/api/brokers");
   const { data: settingsData, error: settingsError } = useApi<{ importTimeZone: string }>(
@@ -736,7 +739,7 @@ function BrokerConnect() {
         credentials,
       });
       if (created.sync.skipped > 0) {
-        alert(
+        await actions.info(
           `${created.sync.skipped} broker record(s) were skipped: ${created.sync.skippedReasons.join(" ")}`,
         );
       }

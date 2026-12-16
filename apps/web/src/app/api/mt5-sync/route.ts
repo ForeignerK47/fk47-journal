@@ -1,4 +1,4 @@
-import { dispatch } from "@/server/controls";
+import { dispatch, canRetryHistory } from "@/server/controls";
 import { dailyHeader } from "@/server/daily-target";
 import { recordRisk } from "@/server/risk-log";
 import { foreignExecution } from "@/db/bootstrap";
@@ -20,6 +20,7 @@ export const POST = handler(
     const binding = authenticateMt5(request.headers.get("authorization"));
     if (!binding) return bad("Unauthorized", 401);
     const { accountId, login, server, offset, zone } = binding;
+    let requested = false;
     const reply = (result: unknown) => {
       const row = db.$client
         .prepare("select config from risk_state where account=?")
@@ -28,6 +29,7 @@ export const POST = handler(
       const d = dispatch(binding, body.snapshot);
       return ok(result, {
         headers: {
+          ...(requested ? { "X-Journal-History": "full" } : {}),
           "X-Journal-Command": d.command,
           "X-Journal-Session": d.auto && config ? dailyHeader(config, binding, Date.now()) : "0",
         },
@@ -84,6 +86,17 @@ export const POST = handler(
     // a partial reading after downtime or dispatch commands from that reading.
     if (body.mode && body.snapshot !== undefined) {
       const incoming = validateMt5Snapshot(body.snapshot);
+      requested = !!db.$client
+        .prepare("SELECT 1 FROM mt5_history_requests WHERE account=?")
+        .get(accountId);
+      // Legacy clients retry after five seconds. Never deliberately interrupt
+      // an armed session or an outstanding command for a dashboard refresh.
+      if (
+        requested &&
+        request.headers.get("x-journal-history") !== "pull" &&
+        canRetryHistory(binding)
+      )
+        return bad("Full MT5 history requested.", 409);
       const state = db.$client
         .prepare("SELECT full_sync FROM risk_state WHERE account=?")
         .get(accountId) as { full_sync: number | null } | undefined;
@@ -239,6 +252,8 @@ export const POST = handler(
       if (snapshot) {
         recordMt5Levels(accountId, snapshot, new Date(Date.now()).toISOString());
         recordRisk(accountId, snapshot, !incremental);
+        if (!incremental)
+          db.$client.prepare("DELETE FROM mt5_history_requests WHERE account=?").run(accountId);
       }
       db.$client
         .prepare("UPDATE risk_state SET revision=max(coalesce(revision,0)+1,?) WHERE account=?")

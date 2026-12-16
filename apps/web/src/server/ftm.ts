@@ -1,6 +1,6 @@
 import { db, propAccounts } from "@/db";
 import { and, eq, isNotNull } from "drizzle-orm";
-import { session, et, limits, type ObjectiveInput } from "@/lib/ftm";
+import { firmFloors, session, et, limits, type ObjectiveInput } from "@/lib/ftm";
 const market = et();
 export function observeFirm(id: string, at: number, balance: number, equity: number) {
   const sql = db.$client;
@@ -10,8 +10,9 @@ export function observeFirm(id: string, at: number, balance: number, equity: num
     )
     .get(id) as { size: number; plan: string } | undefined;
   if (!source) return;
-  const cap = ["nitro", "instant"].includes(source.plan)
-    ? source.size * 1.06
+  const rules = limits(source.plan as ObjectiveInput["profile"]["plan"], "funded");
+  const cap = rules.lock
+    ? source.size + (source.size * rules.total) / 100
     : Number.MAX_SAFE_INTEGER;
 
   const key = session(at);
@@ -75,12 +76,13 @@ export function objectiveInput(id: string): ObjectiveInput | undefined {
       anchor = base;
       low = s.low;
     }
-    if (base && s.low <= base - (size * r.daily) / 100) breach = "Daily loss · " + s.day;
     if (!r.two && !r.lock && s.day < start) continue;
-    const stop = r.two
-      ? size * 0.9
-      : Math.min(r.lock ? size : Infinity, high - (size * r.total) / 100);
-    if (s.low <= stop || (!r.two && s.draw >= (size * r.total) / 100 && (!r.lock || s.low <= size)))
+    const { overall, raw } = firmFloors(r, size, high, base);
+    if (raw != null && s.low <= raw) breach = "Daily loss · " + s.day;
+    if (
+      s.low <= overall ||
+      (!r.two && s.draw >= (size * r.total) / 100 && (!r.lock || s.low <= size))
+    )
       breach = "Overall loss · " + s.day;
     high = Math.max(high, s.high);
   }

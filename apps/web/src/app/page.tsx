@@ -1,5 +1,6 @@
 "use client";
 
+import { DashboardHistory } from "@/components/dashboard-history";
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import type {
@@ -87,7 +88,9 @@ interface StatsPayload {
 export default function DashboardPage() {
   return (
     <Suspense>
-      <Dashboard />
+      <DashboardHistory>
+        <Dashboard />
+      </DashboardHistory>
     </Suspense>
   );
 }

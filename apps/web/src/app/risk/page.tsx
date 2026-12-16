@@ -1,4 +1,7 @@
 "use client";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { useActions } from "@/components/action-dialog";
 import { useEffect, useMemo, useState } from "react";
 import { basket, distance, level as cashLevel } from "@/lib/position-levels";
 import { usePrivacy } from "@/components/privacy";
@@ -57,6 +60,7 @@ type Key = keyof typeof limits;
 const keys = Object.keys(limits) as Key[];
 
 function DailyTargets({ a, close }: { a: Feed; close: (saved: boolean) => void }) {
+  const actions = useActions();
   const [auto, setAuto] = useState(!!a.controls?.auto);
   const [percent, setPercent] = useState(a.config.percentView && a.initial > 0);
   const [values, setValues] = useState(() =>
@@ -74,10 +78,17 @@ function DailyTargets({ a, close }: { a: Feed; close: (saved: boolean) => void }
     );
     if (
       auto &&
-      !window.confirm(
+      !(await actions.confirm(
         a.name +
-          " · Close ALL open positions at either enabled daily limit? This may trigger immediately.",
-      )
+          " · Close ALL open positions at either enabled daily limit? This may trigger immediately.\n\nProfit target · " +
+          (target || "Off") +
+          "\nLoss limit · " +
+          (milestoneLoss || "Off") +
+          "\nCurrency · " +
+          a.currency,
+        "Confirm auto-close",
+        "Save and enable",
+      ))
     ) {
       setBusy(false);
       return;
@@ -148,7 +159,7 @@ function DailyTargets({ a, close }: { a: Feed; close: (saved: boolean) => void }
         <div className="bar">
           <small role="status">
             {error ||
-              "Targets include open P&L and paid deal costs. Enter 0 to turn either off. Use JournalLabSync 1.201 with Algo Trading enabled."}
+              "Targets include open P&L and paid deal costs. Enter 0 to turn either off. Use JournalLabSync 1.202 with Algo Trading enabled."}
           </small>
           <button type="button" onClick={() => close(false)}>
             Cancel
@@ -365,6 +376,7 @@ function Account({
   err: boolean;
   refresh: () => void;
 }) {
+  const actions = useActions();
   const { s, config: c, initial } = a;
   const [dailyOpen, openDaily] = useState(false);
   const [editing, edit] = useState(false);
@@ -401,7 +413,31 @@ function Account({
   const hit =
     c.target > 0 &&
     (toProfit === 0 || (a.monitor?.day === today && a.monitor.reached === c.target));
-  const [selection, selectRows] = useState<Position[]>([]);
+  const [selected, selectRows] = useState<Position[]>([]);
+  const byId = new Map(s?.positions.map((p) => [p.id, p]));
+  const selection = selected.filter((row) => {
+    const p = byId.get(row.id);
+    return (
+      p &&
+      p.side === row.side &&
+      p.symbol === row.symbol &&
+      p.entry === row.entry &&
+      p.quantity === row.quantity &&
+      p.tp === row.tp &&
+      p.sl === row.sl
+    );
+  });
+  const selectedIds = new Set(selection.map((p) => p.id));
+  const selectedSymbol = selection[0]?.symbol;
+  const matching =
+    selectedSymbol && selection.every((p) => p.symbol === selectedSymbol)
+      ? (s?.positions.filter((p) => p.symbol === selectedSymbol) ?? [])
+      : [];
+  useEffect(() => {
+    if (selection.length !== selected.length) selectRows(selection);
+  }, [s, selected]);
+  const allSelected = selection.length === s?.positions.length;
+  const oversized = selection.length > 30;
   const [editingRows, showRows] = useState<Position[]>([]);
   const [kind, choose] = useState("close");
   const [busy, wait] = useState(false);
@@ -409,14 +445,19 @@ function Account({
   const ready = !stale && age < 5 && s?.execution === 1 && !busy;
   function manage(rows: Position[], mode: string) {
     showRows(rows);
-    requestAnimationFrame(() =>
-      document.querySelector(".risk form.trade-tools")?.scrollIntoView({ block: "nearest" }),
-    );
     choose(mode);
     notice("");
   }
   async function send(payload: Record<string, unknown>, summary: string) {
-    if (busy || !window.confirm(a.name + " · " + a.currency + "\n" + summary)) return;
+    if (
+      busy ||
+      !(await actions.confirm(
+        a.name + " · " + a.currency + "\n\n" + summary,
+        "Review trade action",
+        "Confirm trade action",
+      ))
+    )
+      return;
     wait(true);
     notice("");
     try {
@@ -671,7 +712,7 @@ function Account({
             {(commissions.daily === null ||
               s?.positions.some((p) => commissions.positions.get(p.id) == null)) && (
               <div className="commission-note">
-                Missing commissions? Sync full history with JournalLabSync 1.201.
+                Missing commissions? Sync full history with JournalLabSync 1.202.
               </div>
             )}
             {dailyOpen ? (
@@ -739,6 +780,15 @@ function Account({
                 <Layers3 />
                 Open positions
               </h2>
+              {!!s?.positions.length && !editingRows.length && (
+                <button
+                  type="button"
+                  disabled={busy || stale}
+                  onClick={() => selectRows(allSelected ? [] : [...s.positions])}
+                >
+                  {allSelected ? "Deselect all" : "Select all"}
+                </button>
+              )}
               {stale && (
                 <small role="status">
                   {err
@@ -759,148 +809,251 @@ function Account({
                 {a.controls.status}
               </div>
             )}
+            {oversized && (
+              <p className="px-5" role="status">
+                Select up to 30 positions per action.
+              </p>
+            )}
             {selection.length > 0 && !editingRows.length && (
               <div className="trade-tools bulk-actions">
-                <button disabled={!ready} onClick={() => manage(selection, "close")}>
+                {matching.length > selection.length && (
+                  <button
+                    className="symbol-select"
+                    disabled={busy || stale}
+                    onClick={() => selectRows(matching)}
+                  >
+                    Select all {selectedSymbol} ({matching.length})
+                  </button>
+                )}
+                <button disabled={!ready || oversized} onClick={() => manage(selection, "close")}>
                   Close · {selection.length}
                 </button>
                 <button
-                  disabled={!ready || selection.some((p) => p.symbol !== selection[0]?.symbol)}
+                  disabled={
+                    !ready || oversized || selection.some((p) => p.symbol !== selection[0]?.symbol)
+                  }
                   onClick={() => manage(selection, "levels")}
                 >
                   Edit TP/SL
                 </button>
                 {basket(selection) && (
-                  <button disabled={!ready} onClick={() => manage(selection, "cash")}>
+                  <button disabled={!ready || oversized} onClick={() => manage(selection, "cash")}>
                     TP/SL · {a.currency}
                   </button>
                 )}
-                <button className="clear-selection" onClick={() => selectRows([])}>
-                  Clear
-                </button>
+                {!allSelected && (
+                  <button className="clear-selection" onClick={() => selectRows([])}>
+                    Clear
+                  </button>
+                )}
               </div>
             )}
             {editingRows.length > 0 && (
-              <form
-                className="trade-tools"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const fields = new FormData(e.currentTarget);
-                  const read = (name: string) =>
-                    fields.get(name) ? Number(fields.get(name)) : undefined;
-                  const sl = read("sl"),
-                    tp = read("tp"),
-                    amount = read("amount");
-                  if (kind === "cash") {
-                    try {
-                      if (!(tp || sl) || tp === 0 || sl === 0)
-                        throw Error("Enter a positive amount or leave one field blank.");
-                      const active = editingRows.map((row) => {
-                        const live = s?.positions.find((v) => v.id === row.id);
-                        if (
-                          !live ||
-                          live.quoteAge == null ||
-                          live.quoteAge < 0 ||
-                          live.quoteAge + age > 60
-                        )
-                          throw Error("Refresh selected quotes.");
-                        return live;
-                      });
-                      const levels = {
-                        tp: tp ? cashLevel(active, commissions.positions, tp, false) : undefined,
-                        sl: sl ? cashLevel(active, commissions.positions, -sl, true) : undefined,
-                      };
-                      void send(
-                        { kind: "levels", positions: editingRows, ...levels },
-                        "Shared TP " +
-                          (levels.tp ?? "unchanged") +
-                          " / SL " +
-                          (levels.sl ?? "unchanged") +
-                          " for " +
-                          editingRows.map((r) => r.symbol + " #" + r.id).join(", ") +
-                          "? Estimated net after paid commissions. Rounding, conversion and execution can change the result.",
-                      );
-                    } catch (e) {
-                      notice((e as Error).message);
-                    }
-                    return;
+              <Dialog
+                open
+                onOpenChange={(open) => {
+                  if (!open && !busy) {
+                    showRows([]);
+                    notice("");
                   }
-                  const action =
-                    kind === "levels"
-                      ? "Set TP " + (tp ?? "unchanged") + " / SL " + (sl ?? "unchanged")
-                      : kind === "close"
-                        ? "Close in full"
-                        : "Close " + amount + (kind === "percent" ? "%" : " lots");
-                  void send(
-                    { kind, positions: editingRows, sl, tp, amount },
-                    action +
-                      "?\n" +
-                      editingRows
-                        .map(
-                          (p) =>
-                            p.symbol + " " + p.side + " #" + p.id + " · " + p.quantity + " lots",
-                        )
-                        .join("\n"),
-                  );
                 }}
               >
-                <strong>
-                  {editingRows.length === 1
-                    ? editingRows[0]!.symbol +
-                      " #" +
-                      editingRows[0]!.id.slice(-2) +
-                      " · " +
-                      editingRows[0]!.quantity +
-                      " lots"
-                    : editingRows.length + " selected"}
-                </strong>
-                <select aria-label="Action" value={kind} onChange={(e) => choose(e.target.value)}>
-                  {basket(editingRows) && (
-                    <option value="cash">Combined TP/SL · {a.currency}</option>
-                  )}
-                  <option value="close">Full close</option>
-                  {editingRows.length === 1 && (
-                    <>
-                      <option value="percent">Partial · %</option>
-                      <option value="lots">Partial · lots</option>
-                    </>
-                  )}
-                  {editingRows.every((p) => p.symbol === editingRows[0]?.symbol) && (
-                    <option value="levels">Edit TP / SL</option>
-                  )}
-                </select>
-                {kind === "levels" || kind === "cash" ? (
-                  <>
+                <DialogContent className="max-w-md">
+                  <div className="grid gap-1">
+                    <DialogTitle>
+                      {kind === "levels"
+                        ? "Edit TP / SL"
+                        : kind === "cash"
+                          ? "Combined TP / SL"
+                          : "Close positions"}
+                    </DialogTitle>
+                    <DialogDescription>
+                      {a.name} · {a.currency}
+                    </DialogDescription>
+                  </div>
+                  <form
+                    className="position-editor"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const fields = new FormData(e.currentTarget);
+                      const read = (name: string) =>
+                        fields.get(name) ? Number(fields.get(name)) : undefined;
+                      const sl = read("sl"),
+                        tp = read("tp"),
+                        amount = read("amount");
+                      if (kind === "levels" && sl === undefined && tp === undefined) {
+                        notice("Enter a take profit or stop loss price.");
+                        return;
+                      }
+                      if (
+                        (kind === "percent" || kind === "lots") &&
+                        (!amount ||
+                          amount <= 0 ||
+                          amount >= (kind === "percent" ? 100 : editingRows[0]!.quantity))
+                      ) {
+                        notice("Choose a positive size smaller than the full position.");
+                        return;
+                      }
+                      if (kind === "cash") {
+                        try {
+                          if (!(tp || sl) || tp === 0 || sl === 0)
+                            throw Error("Enter a positive amount or leave one field blank.");
+                          const active = editingRows.map((row) => {
+                            const live = s?.positions.find((v) => v.id === row.id);
+                            if (
+                              !live ||
+                              live.quoteAge == null ||
+                              live.quoteAge < 0 ||
+                              live.quoteAge + age > 60
+                            )
+                              throw Error("Refresh selected quotes.");
+                            return live;
+                          });
+                          const levels = {
+                            tp: tp
+                              ? cashLevel(active, commissions.positions, tp, false)
+                              : undefined,
+                            sl: sl
+                              ? cashLevel(active, commissions.positions, -sl, true)
+                              : undefined,
+                          };
+                          void send(
+                            { kind: "levels", positions: editingRows, ...levels },
+                            "Shared TP " +
+                              (levels.tp ?? "unchanged") +
+                              " / SL " +
+                              (levels.sl ?? "unchanged") +
+                              " for " +
+                              editingRows.map((r) => r.symbol + " #" + r.id).join(", ") +
+                              "? Estimated net after paid commissions. Rounding, conversion and execution can change the result.",
+                          );
+                        } catch (e) {
+                          notice((e as Error).message);
+                        }
+                        return;
+                      }
+                      const action =
+                        kind === "levels"
+                          ? "Set TP " + (tp ?? "unchanged") + " / SL " + (sl ?? "unchanged")
+                          : kind === "close"
+                            ? "Close in full"
+                            : "Close " + amount + (kind === "percent" ? "%" : " lots");
+                      void send(
+                        { kind, positions: editingRows, sl, tp, amount },
+                        action +
+                          "?\n" +
+                          editingRows
+                            .map(
+                              (p) =>
+                                p.symbol +
+                                " " +
+                                p.side +
+                                " #" +
+                                p.id +
+                                " · " +
+                                p.quantity +
+                                (p.quantity === 1 ? " lot" : " lots"),
+                            )
+                            .join("\n"),
+                      );
+                    }}
+                  >
+                    <strong className="rounded-lg border bg-muted/40 px-3 py-3 text-sm">
+                      {editingRows.length === 1
+                        ? editingRows[0]!.symbol +
+                          " #" +
+                          editingRows[0]!.id.slice(-2) +
+                          " · " +
+                          editingRows[0]!.quantity +
+                          (editingRows[0]!.quantity === 1 ? " lot" : " lots")
+                        : editingRows.length +
+                          " selected · " +
+                          Array.from(new Set(editingRows.map((p) => p.symbol))).join(", ")}
+                    </strong>
                     <label>
-                      TP {kind === "cash" ? a.currency : ""}{" "}
-                      <input key={kind + "tp"} name="tp" type="number" min="0" step="any" />
+                      Action
+                      <select
+                        aria-label="Action"
+                        value={kind}
+                        onChange={(e) => {
+                          choose(e.target.value);
+                          notice("");
+                        }}
+                      >
+                        {basket(editingRows) && (
+                          <option value="cash">Combined TP/SL · {a.currency}</option>
+                        )}
+                        <option value="close">Full close</option>
+                        {editingRows.length === 1 && (
+                          <>
+                            <option value="percent">Partial · %</option>
+                            <option value="lots">Partial · lots</option>
+                          </>
+                        )}
+                        {editingRows.every((p) => p.symbol === editingRows[0]?.symbol) && (
+                          <option value="levels">Edit TP / SL</option>
+                        )}
+                      </select>
                     </label>
-                    <label>
-                      SL {kind === "cash" ? a.currency : ""}{" "}
-                      <input key={kind + "sl"} name="sl" type="number" min="0" step="any" />
-                    </label>
-                    <small>
-                      {kind === "cash"
-                        ? "Combined net amounts after paid commissions · positive values · blank keeps current"
-                        : "Absolute prices · blank keeps current · 0 removes"}
-                    </small>
-                  </>
-                ) : (
-                  kind !== "close" && (
-                    <label>
-                      {kind === "percent" ? "Percent" : "Lots"}{" "}
-                      <input key={kind} required type="number" min="0" step="any" name="amount" />
-                    </label>
-                  )
-                )}
-                <button className="primary" type="submit" disabled={!ready}>
-                  Review
-                </button>
-                <button type="button" onClick={() => showRows([])}>
-                  Cancel
-                </button>
-                {message && <small role="alert">{message}</small>}
-              </form>
+                    {kind === "levels" || kind === "cash" ? (
+                      <>
+                        <label>
+                          TP {kind === "cash" ? a.currency : ""}{" "}
+                          <input key={kind + "tp"} name="tp" type="number" min="0" step="any" />
+                        </label>
+                        <label>
+                          SL {kind === "cash" ? a.currency : ""}{" "}
+                          <input key={kind + "sl"} name="sl" type="number" min="0" step="any" />
+                        </label>
+                        <small>
+                          {kind === "cash"
+                            ? "Combined net amounts after paid commissions · positive values · blank keeps current"
+                            : "Absolute prices · blank keeps current · 0 removes"}
+                        </small>
+                      </>
+                    ) : (
+                      kind !== "close" && (
+                        <label>
+                          {kind === "percent" ? "Percent" : "Lots"}{" "}
+                          <input
+                            key={kind}
+                            required
+                            type="number"
+                            min="0"
+                            step="any"
+                            name="amount"
+                          />
+                        </label>
+                      )
+                    )}
+                    {message && (
+                      <small className="text-destructive" role="alert">
+                        {message}
+                      </small>
+                    )}
+                    {!ready && !busy && (
+                      <small>Waiting for a fresh MT5 connection with trading enabled.</small>
+                    )}
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        variant="outline"
+                        size="lg"
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          showRows([]);
+                          notice("");
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                      <Button size="lg" type="submit" disabled={!ready}>
+                        {busy ? "Sending…" : "Review"}
+                      </Button>
+                    </div>
+                  </form>
+                </DialogContent>
+              </Dialog>
             )}
             {s?.positions.length ? (
               <div className="overflow-auto">
@@ -928,7 +1081,7 @@ function Account({
                             <label className="position-name">
                               <input
                                 type="checkbox"
-                                checked={selection.some((v) => v.id === raw.id)}
+                                checked={selectedIds.has(raw.id)}
                                 onChange={(e) =>
                                   selectRows(
                                     e.target.checked
@@ -1050,7 +1203,12 @@ function Account({
                       : [
                           models[c.dailyTrail],
                           recovered !== null && "Reconstructed reset",
-                          remaining(c.daily, level.daily),
+                          remaining(
+                            c.daily,
+                            level.daily == null
+                              ? null
+                              : Math.max(level.daily, level.overall ?? -Infinity),
+                          ),
                         ]
                           .filter(Boolean)
                           .join(" · "),
