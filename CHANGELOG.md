@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [The Journal Lab v1.3.1](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.3.1) — 2026-12-16
+
+- Calculate net gain on closed MT5 EA trades as net P&L divided by the account’s starting balance. Trades, trade details and the daily journal use the same calculation.
+- Show lot size in MT5 history and preserve fractional lots in daily totals. Existing trades update without reimporting.
+
 ## [The Journal Lab v1.3.0](https://github.com/ForeignerK47/the-journal-lab/releases/tag/v1.3.0) — 2026-12-16
 
 - Request full trade history from each connected MT5 account when Dashboard opens or connectivity returns. Show saved results with a warning while a slow sync completes.
