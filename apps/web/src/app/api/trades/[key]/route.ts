@@ -1,3 +1,4 @@
+import { mt5Gains } from "@/server/trade-gain";
 import { tradeRisk, tradeR, plannedR } from "@luxalgo/journal-core";
 import { eq } from "drizzle-orm";
 import { db, trades, playbooks, accounts } from "@/db";
@@ -14,11 +15,13 @@ export const GET = handler(async (_request: Request, { params }: Params) => {
   const row = getTradeByKey(key);
   if (!row) return bad("Trade not found", 404);
   const trade = rowToTrade(row);
+  const gain = mt5Gains();
   const fills = listExecutions(row.accountId, trade.executionIds);
   return ok({
     timeZone: getTimeZone(),
     trade: {
       ...row,
+      ...gain(row),
       status: trade.status,
       riskAmount: tradeRisk(trade),
       realizedR: tradeR(trade),

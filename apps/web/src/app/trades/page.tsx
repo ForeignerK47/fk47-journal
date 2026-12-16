@@ -1,4 +1,5 @@
 "use client";
+import { type TradeBasis, usesLots, lotSize, gainText, tradeReturn } from "@/lib/trade-display";
 import { useActions } from "@/components/action-dialog";
 
 import Link from "next/link";
@@ -15,7 +16,7 @@ import {
   type ColumnDef,
 } from "@tanstack/react-table";
 import { ArrowUpDown, Check, Columns3, Download, Tag, Trash2 } from "lucide-react";
-import { dayKeyOf, netReturnOnEntry, type TradeMetrics } from "@luxalgo/journal-core";
+import { dayKeyOf, type TradeMetrics } from "@luxalgo/journal-core";
 import { FilterBar, useFilters } from "@/components/filter-bar";
 import { Pnl } from "@/components/pnl";
 import { MonetaryValue } from "@/components/privacy";
@@ -29,7 +30,7 @@ import Loading from "@/app/loading";
 import { postJson, useApi } from "@/lib/use-api";
 import { cn, fmtDuration, fmtMoney, fmtNumber, fmtPercent } from "@/lib/utils";
 
-interface TradeRow {
+interface TradeRow extends TradeBasis {
   key: string;
   accountId: string;
   symbol: string;
@@ -87,6 +88,8 @@ function Trades() {
   const pageSize = 50;
   useEffect(() => setPage(0), [query]);
 
+  const hasLots = data?.trades.some(usesLots) ?? false;
+  const mixed = hasLots && data?.trades.some((t) => !usesLots(t));
   const columns = useMemo<ColumnDef<typeof features, TradeRow>[]>(
     () => [
       {
@@ -151,8 +154,13 @@ function Trades() {
       {
         id: "quantity",
         accessorKey: "quantity",
-        header: "Volume",
-        cell: ({ getValue }) => <span className="tnum">{fmtNumber(getValue<number>(), 4)}</span>,
+        header: hasLots && !mixed ? "Lot size" : "Quantity",
+        cell: ({ row }) => (
+          <span className="tnum">
+            {lotSize(row.original.quantity)}
+            {mixed && usesLots(row.original) ? " lots" : ""}
+          </span>
+        ),
       },
       {
         id: "avgEntry",
@@ -184,14 +192,30 @@ function Trades() {
       },
       {
         id: "roi",
-        accessorFn: (row) => netReturnOnEntry(row) ?? undefined,
+        accessorFn: (row) => tradeReturn(row) ?? undefined,
         sortUndefined: "last",
         sortDescFirst: true,
         sortFn: "basic",
-        header: "Net ROI",
-        cell: ({ getValue }) => (
-          <span className="tnum">{fmtPercent(getValue<number | undefined>() ?? null, 2)}</span>
-        ),
+        header: mixed ? "Net %" : hasLots ? "Net gain" : "Net ROI",
+        cell: ({ row, getValue }) =>
+          usesLots(row.original) ? (
+            <span
+              className="tnum"
+              title={
+                row.original.mt5Gain == null
+                  ? "Requires a closed trade and a positive initial balance in Accounts"
+                  : "Net P&L ÷ account starting balance"
+              }
+            >
+              {gainText(row.original.mt5Gain ?? null)}
+              {mixed ? " gain" : ""}
+            </span>
+          ) : (
+            <span className="tnum">
+              {fmtPercent(getValue<number | undefined>() ?? null, 2)}
+              {mixed ? " ROI" : ""}
+            </span>
+          ),
       },
       {
         id: "fees",
@@ -259,7 +283,7 @@ function Trades() {
           ),
       },
     ],
-    [timeZone],
+    [timeZone, hasLots, mixed],
   );
 
   const table = useTable({

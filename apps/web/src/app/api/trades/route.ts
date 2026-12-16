@@ -1,3 +1,4 @@
+import { mt5Gains } from "@/server/trade-gain";
 import { readFilters } from "@luxalgo/journal-core";
 import { computeMetrics } from "@luxalgo/journal-core";
 import { handler, ok } from "@/server/api";
@@ -11,6 +12,7 @@ export const GET = handler(async (request: Request) => {
   const { rows, trades } = queryTrades(filtersFrom(url));
   const timeZone = getTimeZone();
   const metrics = computeMetrics(trades, { timeZone });
+  const gain = mt5Gains();
   const listView = url.searchParams.get("view") === "list";
   return ok({
     timeZone,
@@ -18,6 +20,7 @@ export const GET = handler(async (request: Request) => {
       const { notes, exitsJson, executionIdsJson, tagsJson, mistakesJson, ...summary } = row;
       return {
         ...(listView ? summary : row),
+        ...gain(row),
         contractMultiplier: trades[index]!.contractMultiplier ?? null,
         tags: trades[index]!.annotations?.tags ?? [],
         mistakes: trades[index]!.annotations?.mistakes ?? [],

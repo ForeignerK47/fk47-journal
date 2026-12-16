@@ -86,3 +86,21 @@ it("sorts numerical returns in both directions with unavailable returns last", a
   await act(async () => sort.click());
   expect(roiValues()).toEqual(["-10.00%", "0.00%", "10.00%", "–", "–"]);
 });
+
+it("shows MT5 lot size and signed account gains, with no price fallback for missing balances", async () => {
+  await render([
+    { symbol: "EURUSD", quantity: 2.17, avgEntry: 1.074, netPnl: 340.69, mt5Gain: 340.69 / 25000 },
+    { mt5Gain: -175.44 / 25000 },
+    { mt5Gain: null },
+    { mt5Gain: 0 },
+  ]);
+  const headers = [...container.querySelectorAll("thead th")].map((h) => h.textContent);
+  const cells = (name: string) =>
+    [...container.querySelectorAll("tbody tr")].map(
+      (r) => r.children[headers.indexOf(name)]!.textContent,
+    );
+  expect(cells("Lot size")[0]).toBe("2.17");
+  expect(cells("Net gain")).toEqual(["+1.36%", "-0.70%", "–", "0.00%"]);
+  const { lotSize } = await import("../src/lib/trade-display");
+  expect(lotSize(2.17 + 3 + 24 + 0.28 + 0.28)).toBe("29.73");
+});
