@@ -1,10 +1,11 @@
 "use client";
+import { type TradeBasis, usesLots, lotSize, gainText, tradeReturn } from "@/lib/trade-display";
 import { AiNotice } from "@/components/ai-notice";
 import { Checkbox } from "@/components/ui/checkbox";
 
 import { use, useEffect, useMemo, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
-import { netReturnOnEntry } from "@luxalgo/journal-core";
+
 import { FilterBar } from "@/components/filter-bar";
 import { Pnl } from "@/components/pnl";
 import { MonetaryValue, MonetaryField } from "@/components/privacy";
@@ -43,7 +44,7 @@ import { fmtDuration, fmtMoney, fmtNumber, fmtPercent } from "@/lib/utils";
 import { tradeKeyFromSegment } from "@/lib/trade-links";
 import { formatTimestamp } from "@/lib/timezone";
 
-interface TradeDetail {
+interface TradeDetail extends TradeBasis {
   riskAmount: number | null;
   realizedR: number | null;
   plannedR: number | null;
@@ -182,7 +183,10 @@ function TradeView({ tradeKey }: { tradeKey: string }) {
               </Badge>
               <Meta label="Gross" value={fmtMoney(trade.grossPnl)} monetary />
               <Meta label="Fees" value={fmtMoney(trade.fees)} monetary />
-              <Meta label="Volume" value={fmtNumber(trade.quantity, 4)} />
+              <Meta
+                label={usesLots(trade) ? "Lot size" : "Quantity"}
+                value={lotSize(trade.quantity)}
+              />
               <Meta label="Avg entry" value={fmtNumber(trade.avgEntry)} monetary />
               <Meta
                 label="Avg exit"
@@ -190,7 +194,11 @@ function TradeView({ tradeKey }: { tradeKey: string }) {
                 value={trade.avgExit === null ? "open" : fmtNumber(trade.avgExit)}
               />
               <Meta label="Duration" value={fmtDuration(trade.durationMs)} />
-              <Meta label="Net / entry notional" value={fmtPercent(netReturnOnEntry(trade), 2)} />
+              {usesLots(trade) ? (
+                <Meta label="Net gain / starting balance" value={gainText(trade.mt5Gain ?? null)} />
+              ) : (
+                <Meta label="Net / entry notional" value={fmtPercent(tradeReturn(trade), 2)} />
+              )}
               <Meta
                 label="Planned R"
                 value={trade.plannedR === null ? "–" : `${fmtNumber(trade.plannedR)}R`}
@@ -227,7 +235,7 @@ function TradeView({ tradeKey }: { tradeKey: string }) {
                   <TableRow>
                     <TableHead>Time</TableHead>
                     <TableHead>Side</TableHead>
-                    <TableHead>Quantity</TableHead>
+                    <TableHead>{usesLots(trade) ? "Lot size" : "Quantity"}</TableHead>
                     <TableHead>Price</TableHead>
                     <TableHead>Fee</TableHead>
                   </TableRow>
@@ -468,7 +476,7 @@ function AnnotationsCard({
               title: `${trade.symbol} · ${trade.direction} review`,
               subtitle: `${trade.openedAt} · ${trade.currency}`,
               lines: [
-                `Status: ${trade.status} | Quantity: ${trade.quantity}`,
+                `Status: ${trade.status} | ${usesLots(trade) ? "Lot size" : "Quantity"}: ${lotSize(trade.quantity)}`,
                 `Entry: ${trade.avgEntry} | Exit: ${trade.avgExit ?? "Open"}`,
                 `Net P&L: ${trade.netPnl.toFixed(2)} | Fees: ${trade.fees.toFixed(2)}`,
                 `Stop: ${stopLoss || "Unspecified"} | Target: ${profitTarget || "Unspecified"}`,

@@ -1,3 +1,4 @@
+import { mt5Gains } from "@/server/trade-gain";
 import { readFilters } from "@luxalgo/journal-core";
 import { eq } from "drizzle-orm";
 import { computeMetrics, dayKeyOf, intradayCurve } from "@luxalgo/journal-core";
@@ -28,11 +29,12 @@ export const GET = handler(async (request: Request, { params }: Params) => {
     for (const fill of fills) times.set(fill.id, fill.executedAt);
   }
 
+  const gain = mt5Gains();
   const note = db.select().from(journalDays).where(eq(journalDays.date, date)).get();
   return ok({
     date,
     metrics: computeMetrics(dayTrades, { timeZone }),
-    trades: dayTradeIndexes.map(({ index }) => rows[index]),
+    trades: dayTradeIndexes.map(({ index }) => ({ ...rows[index]!, ...gain(rows[index]!) })),
     intraday: intradayCurve(dayTrades, times, date, timeZone),
     note: note?.note ?? "",
   });

@@ -1,4 +1,5 @@
 "use client";
+import { type TradeBasis, usesLots, lotSize, gainText } from "@/lib/trade-display";
 import { AiRecap } from "@/components/ai-recap";
 
 import Link from "next/link";
@@ -21,7 +22,7 @@ import { formatTimestamp } from "@/lib/timezone";
 import { useApi } from "@/lib/use-api";
 import { fmtMoney, fmtNumber, fmtPercent } from "@/lib/utils";
 
-interface TradeRowLite {
+interface TradeRowLite extends TradeBasis {
   key: string;
   symbol: string;
   direction: string;
@@ -90,7 +91,13 @@ function JournalDay({ date }: { date: string }) {
                 <Stat label="Fees">
                   <MonetaryValue>{fmtMoney(m.fees)}</MonetaryValue>
                 </Stat>
-                <Stat label="Volume">{fmtNumber(m.totalVolume, 0)}</Stat>
+                <Stat
+                  label={
+                    data.trades.length && data.trades.every(usesLots) ? "Total lots" : "Quantity"
+                  }
+                >
+                  {lotSize(m.totalVolume)}
+                </Stat>
                 <Stat label="Profit factor">
                   {m.profitFactorIsInfinite
                     ? "∞"
@@ -161,7 +168,8 @@ function JournalDay({ date }: { date: string }) {
                     </span>
                     <span className="ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
                       <span className="tnum text-xs text-muted-foreground">
-                        {fmtNumber(trade.quantity, 4)} @{" "}
+                        {lotSize(trade.quantity)}
+                        {usesLots(trade) ? (trade.quantity === 1 ? " lot" : " lots") : ""} @{" "}
                         <MonetaryValue>{fmtNumber(trade.avgEntry)}</MonetaryValue>
                         {trade.avgExit !== null && (
                           <>
@@ -171,6 +179,14 @@ function JournalDay({ date }: { date: string }) {
                         )}
                       </span>
                       <Pnl value={trade.netPnl} />
+                      {usesLots(trade) && (
+                        <span
+                          className="text-xs tnum text-muted-foreground"
+                          title="Net P&L ÷ account starting balance"
+                        >
+                          {gainText(trade.mt5Gain ?? null)}
+                        </span>
+                      )}
                     </span>
                   </Link>
                 ))}

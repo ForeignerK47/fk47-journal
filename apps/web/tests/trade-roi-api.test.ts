@@ -85,3 +85,33 @@ it("keeps multipliers attached to their symbols after filtering", async () => {
   expect(body.trades).toHaveLength(1);
   expect(body.trades[0]).toMatchObject({ symbol: "SPREAD", contractMultiplier: 100 });
 });
+
+it("uses the MT5 account's initial balance for list, detail and daily history, even under filters", async () => {
+  const { GET: day } = await import("../src/app/api/journal/[date]/route");
+  db.update(accounts).set({ broker: "MT5 EA", initialBalance: 25000 }).run();
+  const { eq } = await import("drizzle-orm");
+  db.update(trades)
+    .set({ symbol: "EURUSD", avgEntry: 1.074, quantity: 2.17, netPnl: 340.69, assetClass: null })
+    .where(eq(trades.key, "MNQ"))
+    .run();
+  const list = async () =>
+    (await (await GET(new Request("http://localhost/api/trades?view=list&symbol=EURUSD"))).json())
+      .trades[0];
+  const daily = await day(new Request("http://localhost/api/journal/2026-10-01"), {
+    params: Promise.resolve({ date: "2026-10-01" }),
+  });
+  const full = await detail(new Request("http://localhost/api/trades/MNQ"), {
+    params: Promise.resolve({ key: "MNQ" }),
+  });
+  for (const t of [
+    await list(),
+    (await full.json()).trade,
+    (await daily.json()).trades.find((t: { key: string }) => t.key === "MNQ"),
+  ]) {
+    expect(t).toMatchObject({ quantity: 2.17, mt5Gain: 340.69 / 25000 });
+  }
+  db.update(accounts).set({ initialBalance: 0 }).run();
+  expect((await list()).mt5Gain).toBeNull();
+  db.update(accounts).set({ initialBalance: 50000 }).run();
+  expect((await list()).mt5Gain).toBe(340.69 / 50000);
+});
